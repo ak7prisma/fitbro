@@ -1,14 +1,32 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md — GYM EVAL Coding Agent Rules & Engineering Guidelines
 
-## Expo has changed — do not trust your training data
+This is an **Expo / React Native** mobile application (**GYM EVAL** — integrated gym, nutrition, posture, recovery tracker & AI Fitness Assistant). Prioritize mobile-first patterns, performance, and cross-platform compatibility (with v1 release focused on single-user Android).
+
+Dokumen ini adalah panduan wajib bagi semua AI coding agent dan developer yang mengerjakan proyek ini.
+
+## 1. Source of Truth & Urutan Membaca
+
+Sebelum menulis atau mengubah kode, agent **wajib** membaca dokumen spesifikasi di folder `prd/`:
+
+| Dokumen | Fungsi |
+| :--- | :--- |
+| `prd/architecture.md` | Arsitektur sistem, struktur folder, offline sync, auth anonim, batas deterministic engine vs AI, integrasi Supabase & Google Gemini |
+| `prd/database.md` | Skema PostgreSQL (Supabase), PowerSync SQLite schema, RLS, indexing, dan aturan integritas data |
+| `prd/flow.md` | Alur user, state machine, aturan bisnis 7 hari, alur AI food photo, progressive overload, dan offline sync |
+| `prd/task.md` | Backlog bertahap Sprint 0–7, definisi selesai (DoD), dan urutan eksekusi task |
+| `prd/design.md` | Sistem desain **shadcn/ui** untuk React Native, NativeWind v4, token warna semantik, aturan ikon **Lucide** & **React Icons**, dan komponen UI |
+
+Aturan prioritas: jika ada konflik antara asumsi umum dengan dokumen di `prd/`, selalu ikuti dokumen di `prd/`.
+
+## 2. Expo Has Changed — Do Not Trust Your Training Data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
 
 1. Read the major version of the `expo` package in `package.json`.
 2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+3. For anything else, fetch `https://docs.expo.dev/llms.txt` — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
-## Commands
+## 3. Commands
 
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 
@@ -21,21 +39,148 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before declaring any task done.
 
-## Navigation & Routing
+## 4. Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils, repositories, services) outside `src/app/`.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
-## Building with EAS
+## 5. Building with EAS & Native Rules
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+- Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required.
+- Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples. Docs: https://docs.expo.dev/eas/index.md
+- **Continuous Native Generation (CNG)**: If `ios/` and `android/` directories do not exist, they are generated. Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- **Development Build Requirement**: Expo Go only includes its bundled native modules. Because this app uses native libraries (such as PowerSync + `@op-engineering/op-sqlite`), after adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `npx eas-cli@latest build --profile development`.
+- **Prefer Expo Modules**: Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
-## Rules
+## 6. Scope Proyek (v1 — Android Single-User)
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- **Target utama**: Aplikasi Android untuk satu pengguna aktif tanpa layar login yang terlihat (menggunakan sesi anonim Supabase Auth di latar belakang).
+- **Modul inti**: Body Metrics, Nutrition (+ AI Food Photo Estimation via Google Gemini), Gym Workout & Schedule, Posture, Recovery, Deterministic Analytics & Progressive Overload Engine, dan AI Fitness Assistant (Daily, Weekly, Biweekly, Workout Recommendation, AI Chat).
+- **Out of scope v1 (JANGAN dibangun kecuali diminta eksplisit)**: Halaman login/register penuh, fitur sosial/komunitas publik, integrasi wearable/smartwatch, analisis video real-time, diagnosis medis.
+
+## 7. Tech Stack & Hard Constraints
+
+| Layer | Teknologi Wajib | Catatan & Batasan |
+| :--- | :--- | :--- |
+| Framework | React Native + Expo | **Wajib Development Build / EAS Build** karena PowerSync memakai modul native. |
+| Bahasa | TypeScript (`strict: true`) | Dilarang menggunakan `any` tanpa alasan terdokumentasi; gunakan `unknown` + Zod parsing. |
+| UI System | **shadcn/ui untuk React Native** | Dibangun dengan **NativeWind v4** (Tailwind CSS) + **React Native Reusables (RNR)** (`@rn-primitives`) dan utilitas `cn()` (`clsx` + `tailwind-merge`). |
+| Ikon Standar | **`lucide-react-native`** | Digunakan untuk seluruh navigasi, aksi, tombol, dialog, dan status antarmuka aplikasi. |
+| Ikon Sosial Media | **`react-icons`** | Digunakan khusus untuk tombol / card sharing ke platform media sosial (Instagram, YouTube, Google, Apple, X, dll.). |
+| Routing | Expo Router | File-based routing di `src/app/`. |
+| Form & Validasi | **React Hook Form** + **Zod** | `@hookform/resolvers/zod`. Zod menjadi single source of truth untuk validasi form, DTO, dan respons JSON AI. |
+| State Management | **Zustand** | Mengelola UI state global, filter aktif, dan status sinkronisasi dengan middleware persist & immer. |
+| Cloud DB | **Supabase PostgreSQL** | Skema dikelola melalui file SQL migration di `supabase/migrations/` dengan RLS ketat. |
+| Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Semua baca/tulis data aplikasi di client **wajib** lewat PowerSync SQLite local DB, bukan query langsung ke Supabase DB. |
+| File Storage | **Supabase Storage** + Expo FileSystem | Foto makanan disimpan terkompresi di lokal terlebih dahulu, lalu disinkronkan via upload queue terpisah ke bucket `food-photos`. |
+| Backend & Serverless | **Supabase Edge Functions** (Deno/TypeScript) | Backend proxy untuk AI, rate limiting, dan validasi server-side. **Dilarang keras** menaruh API key LLM di client. |
+| AI Model | **Google Gemini** | **Gemini 2.5 Flash** (Vision multimodal & evaluasi harian/mingguan) dan **Gemini 2.5 Pro** (analisis komparasi 14 hari & AI chat) via `@google/genai` di Edge Functions. |
+| Media | Expo ImagePicker, Expo ImageManipulator, Expo FileSystem | Kompres foto sebelum simpan/kirim (maks lebar 1024px, JPEG 75%). |
+| Visualisasi | Victory Native / React Native SVG | Untuk grafik tren berat, nutrisi, volume otot, beban, repetisi, dan RPE. |
+| Notifikasi | Expo Notifications | Pengingat gym, log harian, dan review mingguan/dua mingguan. |
+| Secret Storage | Expo SecureStore | Untuk menyimpan session token Supabase Auth dan metadata sensitif. |
+| Testing | Jest + React Native Testing Library (RNTL) | Wajib unit test untuk rule engine, kalkulasi nutrisi/volume, dan utilitas tanggal. |
+
+## 8. Aturan Struktur Folder & Modularitas
+
+Gunakan arsitektur berbasis fitur (*feature-sliced*) agar mudah dirawat:
+
+```text
+src/
+├── app/                     # Expo Router screens & layouts (tipis, tanpa business logic berat)
+├── components/
+│   └── ui/                  # Komponen primitif shadcn (Button, Card, Input, Dialog, Sheet, Tabs, Badge, dll.)
+├── features/                # Modul domain: body, nutrition, gym, posture, recovery, analytics, ai
+│   └── <feature>/
+│       ├── components/      # Komponen UI khusus fitur
+│       ├── hooks/           # Custom hooks & query reactive PowerSync
+│       ├── repositories/    # Query SQL lokal PowerSync (read/write)
+│       ├── schemas/         # Zod schemas & TypeScript types
+│       └── services/        # Business logic & kalkulasi murni (pure functions)
+├── core/
+│   ├── db/                  # PowerSync schema, connector, migrations lokal
+│   ├── auth/                # Silent anonymous auth & SecureStore session manager
+│   ├── sync/                # Sync status store (Zustand) & media upload queue
+│   ├── engine/              # Deterministic analytics & progressive overload rule engine
+│   └── utils/               # Date (local_date), UUIDv4, formatting, unit helpers
+├── lib/
+│   └── utils.ts             # cn() helper (clsx + tailwind-merge)
+├── services/
+│   └── ai/                  # Client wrapper pemanggil Supabase Edge Functions
+└── theme/
+    └── tokens.ts            # Theme helper / constant fallback
+
+supabase/
+├── migrations/              # SQL migrations PostgreSQL + RLS policies
+├── functions/               # Supabase Edge Functions (Google Gemini proxy & evaluators)
+│   └── _shared/             # Supabase JWT validator, Google Gen AI SDK client, Zod schemas
+└── powersync/               # PowerSync sync-rules.yaml
+```
+
+Aturan batas layer:
+1. File di `src/app/` tidak boleh menulis raw SQL atau memanggil `fetch` ke Edge Functions secara langsung.
+2. Semua query database harus melalui `repositories/` dengan parameter terikat (*parameterized queries*) untuk mencegah SQL injection.
+3. Semua logika perhitungan (total kalori, makro, total volume, personal record, progressive overload, rentang tanggal 7/14 hari) harus ditulis sebagai *pure functions* di `services/` atau `core/engine/` agar mudah di-unit-test tanpa UI atau database.
+
+## 9. Aturan Data, Tanggal, & Offline-First
+
+1. **Client-Side UUIDv4**: Setiap record baru wajib menghasilkan `id` bertipe UUIDv4 di client sebelum insert ke SQLite lokal agar aman saat offline dan idempoten saat sinkronisasi.
+2. **Timezone-Safe Local Date**: Semua log harian wajib menggunakan kolom `local_date` berformat `YYYY-MM-DD` berdasarkan timezone perangkat lokal (bukan `new Date().toISOString().slice(0, 10)` yang berbasis UTC). Gunakan helper `getLocalDateString(date)` di `src/core/utils/date.ts`.
+3. **NULL vs 0 (Wajib Tegas)**:
+   - Nilai yang belum diisi pengguna **harus** disimpan sebagai `NULL`, bukan `0`.
+   - Nilai `0` hanya boleh disimpan jika pengguna secara eksplisit memasukkan angka nol (misalnya `0` air minum atau `0` repetisi gagal).
+   - Kalkulasi rata-rata (misalnya rata-rata tidur 7 hari atau rata-rata RPE) wajib mengabaikan `NULL`.
+4. **Batas Edit 7 Hari**:
+   - Pengguna dapat mengisi/mengedit log untuk hari ini hingga maksimal **7 hari kalender sebelumnya** (`today - 7 days` s.d. `today`).
+   - Log yang lebih lama dari 7 hari bersifat *read-only* di UI dan divalidasi di repository layer.
+   - Jika log yang sudah memiliki evaluasi AI diubah dalam jendela 7 hari, tandai record `ai_evaluations` terkait dengan `is_stale = 1` (true).
+5. **Soft Delete**: Jangan melakukan `DELETE` permanen pada data sinkronisasi utama; gunakan kolom `deleted_at` (ISO-8601 UTC) agar penghapusan saat offline tersinkronisasi bersih ke PostgreSQL.
+6. **Draft Persistence**: Form yang belum selesai tetap dapat disimpan dengan status modul `draft`, dan setiap modul pada `daily_logs` mencatat `updated_at` masing-masing.
+
+## 10. Aturan AI (Google Gemini), Privasi, & Keamanan
+
+1. **Deterministic First, AI Second**:
+   - AI **tidak boleh** menghitung total kalori, total set, total repetisi, volume otot, rata-rata RPE, atau durasi tidur dari data mentah jika sistem bisa menghitungnya.
+   - Kirim *pre-aggregated metrics JSON* hasil perhitungan sistem + konteks log ringkas ke Supabase Edge Function.
+2. **Structured Output Wajib**:
+   - Endpoint `ai-food-estimate`, `ai-evaluate`, `ai-workout-recommend`, dan `ai-chat` wajib mengembalikan JSON terstruktur yang divalidasi dengan **Zod** di Edge Function dan di client (menggunakan fitur `responseSchema` Google Gemini).
+3. **Opt-In Foto Makanan**:
+   - Memilih/mengambil foto **tidak boleh** otomatis mengirim foto ke AI. Pengiriman ke **Gemini 2.5 Flash** hanya terjadi ketika pengguna menekan tombol eksplisit (mis. "Analisis dengan AI").
+   - Hasil estimasi makanan wajib ditampilkan sebagai estimasi/rentang dan dapat diedit sebelum disimpan final.
+4. **Human-in-the-Loop untuk Jadwal**:
+   - AI boleh mengusulkan perubahan jadwal latihan atau program dalam bentuk payload terstruktur (`suggested_action_json`), tetapi aplikasi **tidak boleh** mengubah tabel `workout_schedules` tanpa konfirmasi/klik eksplisit dari pengguna.
+5. **Anti-Halusinasi & Transparansi**:
+   - Prompt sistem di Edge Functions harus menginstruksikan Gemini untuk: (a) hanya merujuk data yang diberikan di payload, (b) menyatakan keterbatasan jika data kurang atau foto buram, dan (c) dilarang mengarang angka yang tidak ada.
+6. **Keamanan Endpoint**:
+   - Semua Edge Function wajib memverifikasi header `Authorization: Bearer <supabase_jwt>` dan menerapkan *rate limit* per `user_id`.
+   - Tidak ada diagnosis medis; tambahkan disclaimer non-medis ringan pada respons AI terkait keluhan nyeri/cedera.
+
+## 11. Aturan UI & Desain Sistem (Mengacu pada `prd/design.md`)
+
+1. **Gaya shadcn/ui**:
+   - Bangun semua komponen visual menggunakan primitives di `src/components/ui/` yang bergaya shadcn web.
+   - Gunakan utilitas `cn()` untuk conditional class Tailwind.
+   - Gunakan variabel CSS / HSL semantik (`text-foreground`, `bg-background`, `border-border`, `bg-card`, `text-primary`, dll.). Dilarang menggunakan hardcoded hex colors.
+2. **Aturan Ikon**:
+   - **Ikon UI Aplikasi**: Wajib memakai **`lucide-react-native`** (ukuran standar `18`, `20`, atau `24` dengan `strokeWidth={2}`).
+   - **Ikon Media Sosial**: Wajib memakai **`react-icons`** (FontAwesome / SimpleIcons) melalui komponen wrapper `SocialIcon`.
+3. **Standar Aksesibilitas**:
+   - Target sentuh minimal `44x44` dp/pt (`min-h-[44px] min-w-[44px]`).
+   - Setiap input memiliki label teks eksplisit (`accessibilityLabel` / `aria-label`).
+   - Status (Sync/Draft/Completed) tidak boleh disampaikan lewat warna saja (selalu sertakan ikon Lucide dan label teks).
+
+## 12. Checklist Sebelum Menyelesaikan Task
+
+Sebelum menandai sebuah task di `prd/task.md` selesai:
+1. Jalankan `npx tsc --noEmit` (atau `bunx tsc --noEmit`) dan pastikan 0 error.
+2. Jalankan `npx expo lint` (atau `bunx expo lint`) dan pastikan 0 error.
+3. Jalankan unit tests (`npm test` / `bun test`) dan pastikan semua test lulus; wajib tambah unit test baru untuk setiap fungsi di `core/engine/`, `core/utils/`, dan `repositories/`.
+4. Jika ada masalah dependensi atau konfigurasi Expo, jalankan `npx expo-doctor` dan `npx expo install --fix`.
+5. Jika mengubah skema database, perbarui **tiga tempat secara bersamaan**:
+   - `supabase/migrations/<timestamp>_<name>.sql`
+   - `supabase/powersync/sync-rules.yaml`
+   - `src/core/db/schema.ts`
+6. Kerjakan task secara berurutan sesuai Sprint di `prd/task.md`. Gunakan commit message konvensional (`feat(gym): ...`, `fix(sync): ...`, `test(engine): ...`, `docs(prd): ...`).
