@@ -21,13 +21,13 @@ Backlog ini memecah roadmap **Sprint 0 s.d. Sprint 7** (estimasi 5 hari kerja pe
 - [ ] `[S0-01]` Inisialisasi proyek Expo (TypeScript template) dengan `strict: true` di `tsconfig.json` dan konfigurasi ESLint + Prettier.
 - [ ] `[S0-02]` Konfigurasi `eas.json` dan verifikasi **Expo Development Build** Android (bukan Expo Go) berjalan di emulator/device.
 - [ ] `[S0-03]` Setup struktur folder feature-sliced (`src/app`, `src/features`, `src/core`, `src/services`, `src/components/ui`, `src/theme`, `supabase/`).
-- [ ] `[S0-04]` Setup **NativeWind v4** (Tailwind CSS for React Native) dengan variabel tema CSS/HSL shadcn di `global.css` dan `tailwind.config.js` sesuai `prd/design.md`.
-- [ ] `[S0-05]` Setup helper `cn()` (`clsx` + `tailwind-merge`) di `src/lib/utils.ts` dan buat koleksi komponen dasar **shadcn (React Native Reusables)** di `src/components/ui/` (`Button`, `Card`, `Input`, `Badge`, `Dialog`, `Sheet`, `Tabs`, `Progress`, `Separator`).
-- [ ] `[S0-06]` Setup pustaka ikon: integrasikan **`lucide-react-native`** untuk ikon UI umum dan buat wrapper **`react-icons`** (`SocialIcon`) untuk ikon media sosial/brand.
-- [ ] `[S0-07]` Setup **Expo Router** dengan tab utama: `Today`, `Workout`, `Analytics`, `AI`, `Settings`.
-- [ ] `[S0-08]` Setup **Zustand** store global dan setup integrasi **React Hook Form** + **Zod**.
-- [ ] `[S0-09]` Buat helper inti di `src/core/utils/`: `uuid.ts` (UUIDv4), `date.ts` (`getLocalDateString`, validasi batas edit 7 hari, rentang Senin–Minggu), dan unit test Jest untuk keduanya.
-- [ ] `[S0-10]` Setup Jest + React Native Testing Library (`npm test`) dan pastikan pipeline `tsc --noEmit && npm run lint && npm test` lulus.
+- [x] `[S0-04]` Setup **NativeWind v4** (Tailwind CSS for React Native) dengan token tema shadcn di `global.css` dan `tailwind.config.js` sesuai `prd/design.md`.
+- [x] `[S0-05]` Setup helper `cn()` (`clsx` + `tailwind-merge`) di `src/lib/utils.ts` dan buat koleksi komponen dasar **shadcn** di `src/components/ui/` (`Button`, `Card`, `Input`, `Badge`, `Progress`, `SegmentedControl`, `Separator`).
+- [ ] `[S0-06]` Setup pustaka ikon: integrasikan **`lucide-react-native`** (selesai) untuk ikon UI umum dan buat wrapper **`react-icons`** (`SocialIcon`) untuk ikon media sosial/brand.
+- [x] `[S0-07]` Setup **Expo Router** dengan tab utama: `Today` (termasuk `Analytics`), `Workout`, `Recovery`, `Nutrisi`, `Settings`, serta layar `/ai` via tombol melayang.
+- [x] `[S0-08]` Setup **Zustand** store global dan setup integrasi **React Hook Form** + **Zod**.
+- [x] `[S0-09]` Buat helper inti di `src/core/utils/`: `uuid.ts` (UUIDv4), `date.ts` (`getLocalDateString`, validasi batas edit 7 hari, rentang Senin–Minggu), dan unit test Jest untuk keduanya.
+- [x] `[S0-10]` Setup Jest (`npm test`) dan pastikan pipeline `tsc --noEmit && npm run lint && npm test` lulus.
 
 **Acceptance Criteria**: Build dev Android menyala, komponen shadcn tampil rapi dalam dark mode, icon Lucide & social media ter-render presisi, dan semua unit test utilitas lulus.
 
@@ -37,8 +37,8 @@ Backlog ini memecah roadmap **Sprint 0 s.d. Sprint 7** (estimasi 5 hari kerja pe
 
 **Target**: Database cloud Supabase PostgreSQL, RLS policies, silent anonymous auth, replika SQLite lokal, dan sinkronisasi dua arah berfungsi penuh (online & offline).
 
-- [ ] `[S1-01]` Buat file migration awal `supabase/migrations/0001_initial_schema.sql` sesuai `prd/database.md` (semua 19 tabel + index + RLS policies).
-- [ ] `[S1-02]` Buat `supabase/powersync/sync-rules.yaml` untuk bucket `user_data` berbasis `request.user_id()`.
+- [x] `[S1-01]` Buat file migration awal `supabase/migrations/0001_initial_schema.sql` sesuai `prd/database.md` (semua 19 tabel + index + RLS policies + bucket `food-photos`).
+- [x] `[S1-02]` Buat `supabase/powersync/sync-rules.yaml` untuk bucket `user_data` berbasis `request.user_id()`.
 - [ ] `[S1-03]` Konfigurasi bucket privat `food-photos` di Supabase Storage beserta RLS policy berbasis `<user_id>/*`.
 - [ ] `[S1-04]` Implementasikan `src/core/auth/anonymousAuth.ts` menggunakan `supabase.auth.signInAnonymously()` dan `Expo SecureStore` adapter (dengan fallback first-launch offline).
 - [ ] `[S1-05]` Implementasikan `src/core/db/schema.ts` (PowerSync SQLite schema) dan `src/core/db/connector.ts` (`PowerSyncBackendConnector` dengan idempotent upsert & soft-delete handling).
@@ -98,12 +98,12 @@ Backlog ini memecah roadmap **Sprint 0 s.d. Sprint 7** (estimasi 5 hari kerja pe
 
 **Target**: Analitik mingguan/bulanan dan rekomendasi progressive overload berjalan 100% akurat secara lokal tanpa ketergantungan pada AI.
 
-- [ ] `[S5-01]` Implementasikan `src/core/engine/aggregators.ts`:
+- [x] `[S5-01]` Implementasikan `src/core/engine/aggregators.ts`:
   - Rekap harian, rekap 7 hari (Senin–Minggu), dan komparasi 14 hari (Minggu A vs Minggu B).
   - Volume per kelompok otot (total working sets & total tonase `weight * reps`).
   - Deteksi Personal Record (PR) per gerakan (beban tertinggi & estimasi 1RM Epley).
   - Distribusi RPE, tren berat badan & lingkar perut, rata-rata kalori/makro/air, rata-rata tidur (mengabaikan `NULL`).
-- [ ] `[S5-02]` Implementasikan `src/core/engine/progressiveOverload.ts`: aturan deterministik (`increase_load`, `add_reps`, `maintain`, `deload_check`) dengan alasan berbasis data histori & recovery.
+- [x] `[S5-02]` Implementasikan `src/core/engine/progressiveOverload.ts`: aturan deterministik (`increase_load`, `add_reps`, `maintain`, `deload_check`) dengan alasan berbasis data histori & recovery.
 - [ ] `[S5-03]` Tulis unit test komprehensif (minimal 90% coverage untuk `core/engine/`) mencakup kasus data kosong/parsial, penurunan performa, kelelahan tinggi, dan periode lintas bulan/tahun.
 - [ ] `[S5-04]` Bangun layar **Analytics** menggunakan Victory Native / React Native SVG: grafik tren berat badan, nutrisi/hidrasi, tidur, volume per otot, progres beban/repetisi per gerakan, distribusi RPE, dan daftar PR.
 

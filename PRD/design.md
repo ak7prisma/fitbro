@@ -59,27 +59,30 @@ export function ShareReport() {
 Mengikuti konvensi CSS Variables HSL standar shadcn, dikonfigurasikan di `global.css` dan `tailwind.config.js`:
 
 ### A. Dark Mode (Default Theme — Gym Dark Aesthetic)
-| Token Semantik | HSL Value | Hex Approx | Penggunaan |
+| Token Semantik | Token / Tailwind | Hex | Penggunaan |
 | :--- | :--- | :--- | :--- |
-| `--background` | `240 10% 4%` | `#09090b` | Latar belakang layar utama |
-| `--foreground` | `0 0% 98%` | `#fafafa` | Teks utama & heading |
-| `--card` | `240 10% 6%` | `#111113` | Latar belakang kartu modul & container |
-| `--card-foreground` | `0 0% 98%` | `#fafafa` | Teks di atas kartu |
-| `--popover` | `240 10% 6%` | `#111113` | Dialog, modal sheet, popover |
-| `--popover-foreground` | `0 0% 98%` | `#fafafa` | Teks di atas dialog/popover |
-| `--primary` | `142 71% 45%` | `#22c55e` | Aksi utama, indikator aktif, gym PR (Emerald/Green Energetic) |
-| `--primary-foreground` | `144 100% 11%` | `#052e16` | Teks di atas elemen primary |
-| `--secondary` | `240 4% 16%` | `#27272a` | Tombol sekunder, chip filter, badge netral |
-| `--secondary-foreground` | `0 0% 98%` | `#fafafa` | Teks pada elemen sekunder |
-| `--muted` | `240 4% 16%` | `#27272a` | Latar belakang field non-aktif / skeleton |
-| `--muted-foreground` | `240 5% 65%` | `#a1a1aa` | Label pembantu, unit (kg/reps), placeholder |
-| `--accent` | `240 4% 20%` | `#333338` | Highlight sentuh, state hover/pressed |
-| `--accent-foreground` | `0 0% 98%` | `#fafafa` | Teks saat elemen di-press |
-| `--destructive` | `0 63% 31%` | `#7f1d1d` | Hapus log, gagal validasi, peringatan bahaya |
-| `--destructive-foreground` | `0 0% 98%` | `#fafafa` | Teks tombol hapus / destructive |
-| `--border` | `240 4% 18%` | `#2c2c31` | Garis pemisah, border input, border kartu |
-| `--input` | `240 4% 18%` | `#2c2c31` | Border field form text input |
-| `--ring` | `142 71% 45%` | `#22c55e` | Focus ring / outline aksen aktif |
+| `background` | `bg-background` | `#0B0A10` | Latar belakang layar utama |
+| `foreground` | `text-foreground` | `#F5F3FA` | Teks utama & heading |
+| `card` | `bg-card` | `#14121C` | Latar belakang kartu modul & container |
+| `card-foreground` | `text-card-foreground` | `#F5F3FA` | Teks di atas kartu |
+| `popover` | `bg-popover` | `#14121C` | Dialog, modal sheet, popover |
+| `popover-foreground` | `text-popover-foreground` | `#F5F3FA` | Teks di atas dialog/popover |
+| `primary` | `bg-primary` | `#8B5CF6` | Aksi utama, indikator aktif, tab terpilih (Electric Violet) |
+| `primary-light` | `text-primary-light` | `#A78BFA` | Teks aksen violet, label eyebrow, delta PR |
+| `primary-soft` | `bg-primary-soft` | `#1E1730` | Latar kartu sorotan & tombol quick-add |
+| `primary-strong` | `bg-primary-strong` | `#6D28D9` | Bar di bawah target & gradien aksen |
+| `primary-foreground` | `text-primary-foreground` | `#FFFFFF` | Teks di atas elemen primary |
+| `secondary` | `bg-secondary` | `#26232F` | Tombol sekunder, chip filter, badge netral |
+| `secondary-foreground` | `text-secondary-foreground` | `#EDEAF5` | Teks pada elemen sekunder |
+| `muted` | `bg-muted` | `#1A1723` | Latar belakang field non-aktif / skeleton |
+| `muted-foreground` | `text-muted-foreground` | `#A1A1AA` | Label pembantu, unit (kg/reps), placeholder |
+| `accent` | `bg-accent` | `#2A2438` | Highlight sentuh, state hover/pressed |
+| `accent-foreground` | `text-accent-foreground` | `#F5F3FA` | Teks saat elemen di-press |
+| `destructive` | `bg-destructive` | `#7F1D1D` | Hapus log, gagal validasi, peringatan bahaya |
+| `destructive-foreground` | `text-destructive-foreground` | `#FFFFFF` | Teks tombol hapus / destructive |
+| `border` | `border-border` | `#2A2635` | Garis pemisah, border input, border kartu |
+| `input` | `border-input` | `#2A2635` | Border field form text input |
+| `ring` | `ring` | `#8B5CF6` | Focus ring / outline aksen aktif |
 
 ### B. Indikator Status & Aksen Domain Khusus
 | Domain | Token Warna | Hex | Penerapan |
