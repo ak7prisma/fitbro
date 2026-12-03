@@ -3,8 +3,10 @@ import '@/global.css';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { useFitBroStore } from '@/core/store/useFitBroStore';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,6 +23,12 @@ const appTheme = {
 };
 
 export default function RootLayout() {
+  const bootstrapCloudSync = useFitBroStore((s) => s.bootstrapCloudSync);
+
+  useEffect(() => {
+    void bootstrapCloudSync();
+  }, [bootstrapCloudSync]);
+
   return (
     <ThemeProvider value={appTheme}>
       <StatusBar style="light" />
@@ -31,7 +39,10 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: '#0B0A10' },
         }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="ai" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen
+          name="ai"
+          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+        />
       </Stack>
     </ThemeProvider>
   );
