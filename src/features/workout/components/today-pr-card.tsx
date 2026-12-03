@@ -4,14 +4,10 @@ import { Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { formatDecimal } from '@/core/utils/format';
+import { formatWeight } from '@/core/utils/format';
 import { Tone } from '@/theme/tokens';
 
 import type { WorkoutPrItem } from '../workout.sample';
-
-function formatWeight(value: number): string {
-  return Number.isInteger(value) ? String(value) : formatDecimal(value, 1);
-}
 
 export function TodayPrCard({ items }: { items: WorkoutPrItem[] }) {
   return (

@@ -87,7 +87,9 @@ export function TodayWorkoutCard({
         {eyebrow}
       </Text>
 
-      <Text className="mt-1 text-2xl font-bold tracking-tight text-foreground">{day.splitName}</Text>
+      <Text className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+        {day.splitName || 'Belum dijadwalkan'}
+      </Text>
 
       <View className="mt-2.5 flex-row flex-wrap gap-2">
         {day.muscleGroups.map((muscle) => (

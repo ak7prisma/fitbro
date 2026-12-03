@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { WorkoutScheduleRecord } from '@/core/store/seedData';
+import { parseNullableDecimal } from '@/core/utils/format';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
 
@@ -66,11 +67,9 @@ function buildInitialGroups(
   });
 }
 
-function parseNullableNum(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+function parseNullableNonNaN(raw: string): number | null {
+  const parsed = parseNullableDecimal(raw);
+  return parsed !== null && Number.isNaN(parsed) ? null : parsed;
 }
 
 function ActiveWorkoutContent({
@@ -147,7 +146,7 @@ function ActiveWorkoutContent({
     const flatSets: CompletedFlatSet[] = [];
     for (const group of groups) {
       for (const s of group.sets) {
-        const rpeVal = parseNullableNum(s.rpe);
+        const rpeVal = parseNullableNonNaN(s.rpe);
         if (
           rpeVal !== null &&
           (rpeVal < 6 || rpeVal > 10 || Math.round(rpeVal * 2) !== rpeVal * 2)
@@ -162,8 +161,8 @@ function ActiveWorkoutContent({
           exerciseName: group.exerciseName,
           muscleGroup: group.muscleGroup,
           setType: s.setType,
-          weightKg: parseNullableNum(s.weightKg),
-          reps: parseNullableNum(s.reps),
+          weightKg: parseNullableNonNaN(s.weightKg),
+          reps: parseNullableNonNaN(s.reps),
           rpe: rpeVal,
         });
       }
