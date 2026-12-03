@@ -166,3 +166,12 @@ export function getMonthCalendarGrid(year: number, monthIndex0: number): (string
 export function getMonthTitleIndonesian(year: number, monthIndex0: number): string {
   return `${MONTH_NAMES[monthIndex0]} ${year}`;
 }
+
+/** Returns ascending YYYY-MM-DD dates ending on `endDate` (default 7 days). */
+export function getRollingDateRange(endDate: string, totalDays = 7): string[] {
+  const result: string[] = [];
+  for (let offset = -(totalDays - 1); offset <= 0; offset += 1) {
+    result.push(addDaysToLocalDate(endDate, offset));
+  }
+  return result;
+}

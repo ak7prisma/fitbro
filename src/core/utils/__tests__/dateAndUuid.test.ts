@@ -5,9 +5,11 @@ import {
   formatDuration,
   getLocalDateString,
   getMondayToSundayRange,
+  getRollingDateRange,
   isFutureLocalDate,
   isWithinEditWindow,
 } from '../date';
+import { formatWeight, parseNullableDecimal } from '../format';
 import { generateUuid } from '../uuid';
 
 describe('UUIDv4 helper', () => {
@@ -53,5 +55,33 @@ describe('Date helpers & 7-day edit window', () => {
     expect(addDaysToLocalDate('2026-11-30', 2)).toBe('2026-12-02');
     expect(formatDuration(430)).toBe('7j 10m');
     expect(formatDuration(45)).toBe('45m');
+  });
+
+  it('builds ascending rolling date range ending on target date', () => {
+    const dates = getRollingDateRange('2026-12-03', 7);
+    expect(dates).toEqual([
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+    ]);
+  });
+});
+
+describe('Format and numeric parser helpers', () => {
+  it('formats weights with Indonesian decimal comma only when fractional', () => {
+    expect(formatWeight(60)).toBe('60');
+    expect(formatWeight(62.5)).toBe('62,5');
+  });
+
+  it('parses nullable decimals safely distinguishing empty vs invalid input', () => {
+    expect(parseNullableDecimal('  ')).toBeNull();
+    expect(parseNullableDecimal('0')).toBe(0);
+    expect(parseNullableDecimal('72,5')).toBe(72.5);
+    expect(Number.isNaN(parseNullableDecimal('-5'))).toBe(true);
+    expect(Number.isNaN(parseNullableDecimal('abc'))).toBe(true);
   });
 });
