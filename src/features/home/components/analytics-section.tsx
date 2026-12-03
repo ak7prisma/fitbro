@@ -1,29 +1,58 @@
 import { router } from 'expo-router';
-import { ArrowDownRight, ArrowUpRight, Flame, Moon, Trophy } from 'lucide-react-native';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Flame,
+  Moon,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { SegmentedControl } from '@/components/ui/segmented';
+import type { ProgressiveOverloadRecommendation } from '@/core/engine/progressiveOverload';
 import { formatDuration } from '@/core/utils/date';
 import { formatDecimal, formatThousands } from '@/core/utils/format';
 import { Tone } from '@/theme/tokens';
 
-import {
-  RANGE_OPTIONS,
-  type HomeSample,
-  type MuscleVolume,
-  type RangeKey,
-} from '../home.sample';
+import { RANGE_OPTIONS, type MuscleVolume, type RangeKey } from '../home.sample';
 import { Sparkline } from './sparkline';
+
+type AnalyticsProps = {
+  volume: Record<RangeKey, MuscleVolume[]>;
+  weight: {
+    currentKg: number;
+    changeKg: number;
+    series: number[];
+  };
+  averages: {
+    sleepAvgMinutes: number | null;
+    sleepTargetMinutes: number;
+    calorieAvg: number | null;
+    calorieTarget: number;
+  };
+  latestPr: {
+    exercise: string;
+    weightKg: number;
+    reps: number;
+    estOneRepMaxKg: number;
+  } | null;
+  overloadPreview: {
+    exerciseName: string;
+    recommendation: ProgressiveOverloadRecommendation;
+  };
+  weekLabel: string;
+};
 
 function VolumeBar({ item, max }: { item: MuscleVolume; max: number }) {
   const percent = Math.max(6, Math.min(100, (item.sets / max) * 100));
 
   return (
     <View className="flex-row items-center gap-3">
-      <Text className="w-[76px] text-sm text-muted-foreground">{item.muscle}</Text>
+      <Text className="w-[84px] text-sm text-muted-foreground">{item.muscle}</Text>
       <View className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
         <View className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
       </View>
@@ -35,16 +64,11 @@ function VolumeBar({ item, max }: { item: MuscleVolume; max: number }) {
 export function AnalyticsSection({
   volume,
   weight,
-  nutrition,
+  averages,
   latestPr,
+  overloadPreview,
   weekLabel,
-}: {
-  volume: HomeSample['volume'];
-  weight: HomeSample['weight'];
-  nutrition: HomeSample['nutrition'];
-  latestPr: HomeSample['latestPr'];
-  weekLabel: string;
-}) {
+}: AnalyticsProps) {
   const [range, setRange] = useState<RangeKey>('7D');
   const { width } = useWindowDimensions();
   const chartWidth = Math.min(Math.max(width - 64, 220), 520);
@@ -76,11 +100,17 @@ export function AnalyticsSection({
           <Text className="text-sm font-medium text-foreground">Volume per otot</Text>
           <Text className="text-2xs text-muted-foreground">working set</Text>
         </View>
-        <View className="mt-4 gap-3">
-          {rows.map((item) => (
-            <VolumeBar key={item.muscle} item={item} max={maxSets} />
-          ))}
-        </View>
+        {rows.length === 0 ? (
+          <Text className="mt-3 text-xs text-muted-foreground">
+            Belum ada working set tercatat pada rentang waktu ini.
+          </Text>
+        ) : (
+          <View className="mt-4 gap-3">
+            {rows.map((item) => (
+              <VolumeBar key={item.muscle} item={item} max={maxSets} />
+            ))}
+          </View>
+        )}
       </Card>
 
       <Card className="mt-3 p-4">
@@ -94,7 +124,9 @@ export function AnalyticsSection({
             />
             <Text
               className={
-                weightDown ? 'text-sm font-semibold text-workout' : 'text-sm font-semibold text-calorie'
+                weightDown
+                  ? 'text-sm font-semibold text-workout'
+                  : 'text-sm font-semibold text-calorie'
               }>
               {formatDecimal(weight.currentKg)} kg {weightDown ? 'turun' : 'naik'}
             </Text>
@@ -114,13 +146,17 @@ export function AnalyticsSection({
             </Text>
           </View>
           <Text className="mt-1.5 text-lg font-bold text-foreground">
-            {formatDuration(nutrition.sleepAvgMinutes)}
+            {averages.sleepAvgMinutes !== null ? formatDuration(averages.sleepAvgMinutes) : '-'}
           </Text>
           <Text className="text-2xs text-muted-foreground">
-            Target {formatDuration(nutrition.sleepTargetMinutes)}
+            Target {formatDuration(averages.sleepTargetMinutes)}
           </Text>
           <Progress
-            value={(nutrition.sleepAvgMinutes / nutrition.sleepTargetMinutes) * 100}
+            value={
+              averages.sleepAvgMinutes !== null && averages.sleepTargetMinutes > 0
+                ? (averages.sleepAvgMinutes / averages.sleepTargetMinutes) * 100
+                : 0
+            }
             className="mt-2 h-1"
             indicatorClassName="bg-recovery"
           />
@@ -134,13 +170,17 @@ export function AnalyticsSection({
             </Text>
           </View>
           <Text className="mt-1.5 text-lg font-bold text-foreground">
-            {formatThousands(nutrition.calorieAvg)}
+            {averages.calorieAvg !== null ? formatThousands(averages.calorieAvg) : '-'}
           </Text>
           <Text className="text-2xs text-muted-foreground">
-            Target {formatThousands(nutrition.calorieTarget)} kcal
+            Target {formatThousands(averages.calorieTarget)} kcal
           </Text>
           <Progress
-            value={(nutrition.calorieAvg / nutrition.calorieTarget) * 100}
+            value={
+              averages.calorieAvg !== null && averages.calorieTarget > 0
+                ? (averages.calorieAvg / averages.calorieTarget) * 100
+                : 0
+            }
             className="mt-2 h-1"
             indicatorClassName="bg-calorie"
           />
@@ -148,29 +188,50 @@ export function AnalyticsSection({
       </View>
 
       <Card className="mt-3 p-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-sm font-medium text-foreground">PR terbaru</Text>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Lihat semua personal record"
-            hitSlop={12}
-            onPress={() => router.push('/workout')}
-            className="px-1">
-            <Text className="text-sm font-semibold text-primary-light">Lihat</Text>
-          </Pressable>
-        </View>
-        <View className="mt-1 flex-row items-center gap-3">
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-primary/15">
-            <Trophy size={18} color={Tone.primaryLight} strokeWidth={2} />
+        <View className="flex-row items-center gap-2">
+          <View className="h-9 w-9 items-center justify-center rounded-full bg-workout/15">
+            <TrendingUp size={16} color={Tone.workout} strokeWidth={2} />
           </View>
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-foreground">{latestPr.exercise}</Text>
-            <Text className="text-xs text-muted-foreground">
-              {latestPr.weightKg} kg x {latestPr.reps} · est. 1RM {latestPr.estOneRepMaxKg} kg
+            <Text className="text-2xs font-semibold uppercase tracking-wider text-workout">
+              Progressive Overload · {overloadPreview.exerciseName}
+            </Text>
+            <Text className="mt-0.5 text-sm font-semibold text-foreground">
+              {overloadPreview.recommendation.label}
             </Text>
           </View>
         </View>
+        <Text className="mt-2 text-xs leading-5 text-muted-foreground">
+          {overloadPreview.recommendation.rationale}
+        </Text>
       </Card>
+
+      {latestPr ? (
+        <Card className="mt-3 p-4">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-sm font-medium text-foreground">PR terbaru</Text>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Lihat semua personal record"
+              hitSlop={12}
+              onPress={() => router.push('/workout')}
+              className="px-1">
+              <Text className="text-sm font-semibold text-primary-light">Lihat</Text>
+            </Pressable>
+          </View>
+          <View className="mt-2 flex-row items-center gap-3">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-primary/15">
+              <Trophy size={18} color={Tone.primaryLight} strokeWidth={2} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-foreground">{latestPr.exercise}</Text>
+              <Text className="text-xs text-muted-foreground">
+                {latestPr.weightKg} kg x {latestPr.reps} · est. 1RM {latestPr.estOneRepMaxKg} kg
+              </Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
     </View>
   );
 }

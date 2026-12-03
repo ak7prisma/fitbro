@@ -3,15 +3,26 @@ import { Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { formatDecimal, formatThousands } from '@/core/utils/format';
 import { formatDuration } from '@/core/utils/date';
+import { formatDecimal, formatThousands } from '@/core/utils/format';
 import { Tone } from '@/theme/tokens';
 
-import type { HomeSample } from '../home.sample';
 import { MiniStat } from './mini-stat';
 
-export function NutritionCard({ nutrition }: { nutrition: HomeSample['nutrition'] }) {
-  const calorieProgress = (nutrition.calories / nutrition.calorieTarget) * 100;
+export type TodayNutritionSummary = {
+  calories: number;
+  calorieTarget: number;
+  protein: number;
+  proteinTarget: number;
+  waterMl: number;
+  waterTargetMl: number;
+  sleepMinutes: number | null;
+  sleepTargetMinutes: number;
+};
+
+export function NutritionCard({ nutrition }: { nutrition: TodayNutritionSummary }) {
+  const calorieProgress =
+    nutrition.calorieTarget > 0 ? (nutrition.calories / nutrition.calorieTarget) * 100 : 0;
 
   return (
     <Card className="mt-3 p-4">
@@ -42,7 +53,7 @@ export function NutritionCard({ nutrition }: { nutrition: HomeSample['nutrition'
           color={Tone.protein}
           label="Protein"
           value={`${nutrition.protein} / ${nutrition.proteinTarget} g`}
-          progress={nutrition.protein / nutrition.proteinTarget}
+          progress={nutrition.proteinTarget > 0 ? nutrition.protein / nutrition.proteinTarget : 0}
           indicatorClassName="bg-protein"
         />
         <MiniStat
@@ -53,15 +64,21 @@ export function NutritionCard({ nutrition }: { nutrition: HomeSample['nutrition'
             nutrition.waterTargetMl / 1000,
             1
           )} L`}
-          progress={nutrition.waterMl / nutrition.waterTargetMl}
+          progress={nutrition.waterTargetMl > 0 ? nutrition.waterMl / nutrition.waterTargetMl : 0}
           indicatorClassName="bg-hydration"
         />
         <MiniStat
           icon={Moon}
           color={Tone.recovery}
           label="Tidur"
-          value={formatDuration(nutrition.sleepMinutes)}
-          progress={nutrition.sleepMinutes / nutrition.sleepTargetMinutes}
+          value={
+            nutrition.sleepMinutes !== null ? formatDuration(nutrition.sleepMinutes) : 'Belum diisi'
+          }
+          progress={
+            nutrition.sleepMinutes !== null && nutrition.sleepTargetMinutes > 0
+              ? nutrition.sleepMinutes / nutrition.sleepTargetMinutes
+              : 0
+          }
           indicatorClassName="bg-recovery"
         />
       </View>
