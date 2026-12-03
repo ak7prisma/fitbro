@@ -1,0 +1,23 @@
+bucket_definitions:
+  user_data:
+    parameters: SELECT request.user_id() as user_id
+    data:
+      - SELECT * FROM user_profiles WHERE user_id = bucket.user_id
+      - SELECT * FROM daily_logs WHERE user_id = bucket.user_id
+      - SELECT * FROM body_metrics WHERE user_id = bucket.user_id
+      - SELECT * FROM meals WHERE user_id = bucket.user_id
+      - SELECT * FROM meal_items WHERE user_id = bucket.user_id
+      - SELECT * FROM food_photos WHERE user_id = bucket.user_id
+      - SELECT * FROM hydration_logs WHERE user_id = bucket.user_id
+      - SELECT * FROM gym_locations WHERE user_id = bucket.user_id
+      - SELECT * FROM exercises WHERE user_id = bucket.user_id
+      - SELECT * FROM workout_schedules WHERE user_id = bucket.user_id
+      - SELECT * FROM workout_schedule_exercises WHERE user_id = bucket.user_id
+      - SELECT * FROM workout_sessions WHERE user_id = bucket.user_id
+      - SELECT * FROM workout_sets WHERE user_id = bucket.user_id
+      - SELECT * FROM posture_routines WHERE user_id = bucket.user_id
+      - SELECT * FROM posture_logs WHERE user_id = bucket.user_id
+      - SELECT * FROM recovery_logs WHERE user_id = bucket.user_id
+      - SELECT * FROM ai_evaluations WHERE user_id = bucket.user_id
+      - SELECT * FROM ai_chat_sessions WHERE user_id = bucket.user_id
+      - SELECT * FROM ai_chat_messages WHERE user_id = bucket.user_id
