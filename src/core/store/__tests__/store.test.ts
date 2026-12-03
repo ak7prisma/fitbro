@@ -1,10 +1,23 @@
 /// <reference types="jest" />
+import {
+  fromDbEquipment,
+  fromDbMuscleGroup,
+  toDbEquipment,
+  toDbMuscleGroup,
+} from '../../db/mappers';
 import { addDaysToLocalDate } from '../../utils/date';
 import { useFitBroStore } from '../useFitBroStore';
 
-describe('FitBro Zustand store rules', () => {
+describe('FitBro Zustand store rules & DB mappers', () => {
   beforeEach(() => {
-    useFitBroStore.getState().resetAllData();
+    useFitBroStore.getState().resetAllData(false);
+  });
+
+  it('maps UI muscle groups & equipment cleanly to PostgreSQL CHECK constraints', () => {
+    expect(toDbMuscleGroup('Upper chest')).toBe('upper_chest');
+    expect(fromDbMuscleGroup('upper_chest')).toBe('Upper chest');
+    expect(toDbEquipment('Dumbbell')).toBe('dumbbell');
+    expect(fromDbEquipment('dumbbell')).toBe('Dumbbell');
   });
 
   it('rejects edits older than 7 days and future actual logs', () => {
@@ -24,7 +37,8 @@ describe('FitBro Zustand store rules', () => {
 
   it('marks matching AI evaluations as stale when today logs change', () => {
     const store = useFitBroStore.getState();
-    expect(store.aiEvaluations.every((ev) => !ev.isStale)).toBe(true);
+    store.refreshAiEvaluation('daily');
+    expect(useFitBroStore.getState().aiEvaluations[0]?.isStale).toBe(false);
 
     store.saveBodyMetrics(
       store.todayDate,
@@ -38,11 +52,12 @@ describe('FitBro Zustand store rules', () => {
       'completed'
     );
 
-    const updated = useFitBroStore.getState();
-    const dailyEval = updated.aiEvaluations.find((ev) => ev.evalType === 'daily');
+    const dailyEval = useFitBroStore
+      .getState()
+      .aiEvaluations.find((ev) => ev.evalType === 'daily');
     expect(dailyEval?.isStale).toBe(true);
 
-    updated.refreshAiEvaluation('daily');
+    useFitBroStore.getState().refreshAiEvaluation('daily');
     const refreshed = useFitBroStore
       .getState()
       .aiEvaluations.find((ev) => ev.evalType === 'daily');
@@ -51,20 +66,33 @@ describe('FitBro Zustand store rules', () => {
 
   it('only modifies workout schedules when AI proposal is explicitly approved', () => {
     const store = useFitBroStore.getState();
-    const proposalMsg = store.aiChatMessages.find((m) => m.proposal);
-    expect(proposalMsg?.proposal?.status).toBe('pending');
+    const restDate = addDaysToLocalDate(store.todayDate, 1);
+    const moveToDate = addDaysToLocalDate(store.todayDate, 2);
 
-    if (!proposalMsg?.proposal) {
-      throw new Error('Expected seeded proposal message');
-    }
+    useFitBroStore.setState({
+      aiChatMessages: [
+        {
+          id: 'prop-1',
+          role: 'assistant',
+          text: 'Usulan perubahan jadwal',
+          proposal: {
+            title: 'Usulan perubahan jadwal',
+            moveFromDate: restDate,
+            moveToDate,
+            moveSplitName: 'Legs',
+            restDate,
+            status: 'pending',
+          },
+        },
+      ],
+    });
 
-    const { restDate, moveToDate } = proposalMsg.proposal;
-    store.respondToChatProposal(proposalMsg.id, 'approved');
+    useFitBroStore.getState().respondToChatProposal('prop-1', 'approved');
 
     const after = useFitBroStore.getState();
     expect(after.workoutSchedules[restDate]?.dayType).toBe('rest');
     expect(after.workoutSchedules[moveToDate]?.splitName).toBe('Legs');
-    expect(after.aiChatMessages.find((m) => m.id === proposalMsg.id)?.proposal?.status).toBe(
+    expect(after.aiChatMessages.find((m) => m.id === 'prop-1')?.proposal?.status).toBe(
       'approved'
     );
   });
