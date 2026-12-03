@@ -1,11 +1,9 @@
-import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, View } from 'react-native';
 
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Tone } from '@/theme/tokens';
 
 type CustomHydrationModalProps = {
   visible: boolean;
@@ -17,7 +15,6 @@ function CustomHydrationContent({
   onClose,
   onConfirm,
 }: Omit<CustomHydrationModalProps, 'visible'>) {
-  const insets = useSafeAreaInsets();
   const [amountText, setAmountText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -37,59 +34,48 @@ function CustomHydrationContent({
   };
 
   return (
-    <View className="flex-1 justify-end bg-black/75">
-      <View
-        style={{ paddingBottom: Math.max(insets.bottom, 20) }}
-        className="rounded-t-3xl border-t border-border bg-background px-4 pt-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xl font-bold text-foreground">Tambah hidrasi</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tutup dialog hidrasi"
-            onPress={onClose}
-            className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card">
-            <X size={18} color={Tone.foreground} strokeWidth={2} />
-          </Pressable>
-        </View>
+    <>
+      <Text className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Jumlah (ml)
+      </Text>
+      <Input
+        value={amountText}
+        onChangeText={setAmountText}
+        keyboardType="number-pad"
+        placeholder="Mis. 350"
+        accessibilityLabel="Jumlah air minum dalam ml"
+        className="mt-2"
+      />
 
-        <Text className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Jumlah (ml)
-        </Text>
-        <Input
-          value={amountText}
-          onChangeText={setAmountText}
-          keyboardType="number-pad"
-          placeholder="Mis. 350"
-          accessibilityLabel="Jumlah air minum dalam ml"
-          className="mt-2"
+      {errorMsg ? <Text className="mt-1.5 text-xs text-red-400">{errorMsg}</Text> : null}
+
+      <View className="mt-5 flex-row gap-3">
+        <Button
+          variant="outline"
+          size="lg"
+          label="Batal"
+          className="flex-1 rounded-xl"
+          onPress={onClose}
         />
-
-        {errorMsg ? <Text className="mt-1.5 text-xs text-red-400">{errorMsg}</Text> : null}
-
-        <View className="mt-5 flex-row gap-3">
-          <Button
-            variant="outline"
-            size="lg"
-            label="Batal"
-            className="flex-1 rounded-xl"
-            onPress={onClose}
-          />
-          <Button
-            size="lg"
-            label="Tambahkan"
-            className="flex-1 rounded-xl"
-            onPress={handleConfirm}
-          />
-        </View>
+        <Button
+          size="lg"
+          label="Tambahkan"
+          className="flex-1 rounded-xl"
+          onPress={handleConfirm}
+        />
       </View>
-    </View>
+    </>
   );
 }
 
 export function CustomHydrationModal({ visible, ...rest }: CustomHydrationModalProps) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={rest.onClose}>
+    <BottomSheetModal
+      visible={visible}
+      onClose={rest.onClose}
+      title="Tambah hidrasi"
+      closeAccessibilityLabel="Tutup dialog hidrasi">
       {visible ? <CustomHydrationContent {...rest} /> : null}
-    </Modal>
+    </BottomSheetModal>
   );
 }

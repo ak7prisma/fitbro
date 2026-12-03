@@ -45,6 +45,7 @@ type AnalyticsProps = {
     recommendation: ProgressiveOverloadRecommendation;
   };
   weekLabel: string;
+  onPressLogWeight?: () => void;
 };
 
 function VolumeBar({ item, max }: { item: MuscleVolume; max: number }) {
@@ -68,6 +69,7 @@ export function AnalyticsSection({
   latestPr,
   overloadPreview,
   weekLabel,
+  onPressLogWeight,
 }: AnalyticsProps) {
   const [range, setRange] = useState<RangeKey>('7D');
   const { width } = useWindowDimensions();
@@ -114,27 +116,49 @@ export function AnalyticsSection({
       </Card>
 
       <Card className="mt-3 p-4">
-        <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center justify-between gap-2">
           <Text className="text-sm font-medium text-foreground">Berat badan</Text>
-          <View className="flex-row items-center gap-1">
-            <TrendIcon
-              size={14}
-              color={weightDown ? Tone.workout : Tone.calorie}
-              strokeWidth={2}
-            />
-            <Text
-              className={
-                weightDown
-                  ? 'text-sm font-semibold text-workout'
-                  : 'text-sm font-semibold text-calorie'
-              }>
-              {formatDecimal(weight.currentKg)} kg {weightDown ? 'turun' : 'naik'}
-            </Text>
+          <View className="flex-row items-center gap-3">
+            {weight.currentKg > 0 ? (
+              <View className="flex-row items-center gap-1">
+                <TrendIcon
+                  size={14}
+                  color={weightDown ? Tone.workout : Tone.calorie}
+                  strokeWidth={2}
+                />
+                <Text
+                  className={
+                    weightDown
+                      ? 'text-sm font-semibold text-workout'
+                      : 'text-sm font-semibold text-calorie'
+                  }>
+                  {formatDecimal(weight.currentKg)} kg
+                </Text>
+              </View>
+            ) : (
+              <Text className="text-xs text-muted-foreground">Belum diisi</Text>
+            )}
+            {onPressLogWeight ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Catat berat badan dan lingkar perut"
+                hitSlop={10}
+                onPress={onPressLogWeight}
+                className="px-1">
+                <Text className="text-sm font-semibold text-primary-light">Catat</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
-        <View className="mt-3">
-          <Sparkline data={weight.series} width={chartWidth} height={52} id="weight-spark" />
-        </View>
+        {weight.currentKg > 0 ? (
+          <View className="mt-3">
+            <Sparkline data={weight.series} width={chartWidth} height={52} id="weight-spark" />
+          </View>
+        ) : (
+          <Text className="mt-2 text-xs text-muted-foreground">
+            Ketuk Catat untuk mengisi berat badan, lingkar perut, dan kondisi tubuh hari ini.
+          </Text>
+        )}
       </Card>
 
       <View className="mt-3 flex-row gap-3">

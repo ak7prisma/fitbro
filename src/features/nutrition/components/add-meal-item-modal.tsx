@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Image as ImageIcon, Info, ScanLine, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
@@ -13,6 +13,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
+import { parseNullableDecimal } from '@/core/utils/format';
+import { requestFoodPhotoEstimate } from '@/services/ai/geminiClient';
 import { Tone } from '@/theme/tokens';
 
 const MealFormSchema = z.object({
@@ -39,13 +41,6 @@ type AddMealItemModalProps = {
   onDeleteItem: (itemId: string) => void;
 };
 
-function parseNullableNumber(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const num = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(num) && num >= 0 ? num : Number.NaN;
-}
-
 function AddMealItemContent({
   mealType,
   mealTitle,
@@ -63,6 +58,17 @@ function AddMealItemContent({
     editingItem?.localPhotoUri ?? null
   );
   const [aiPreviewGenerated, setAiPreviewGenerated] = useState(Boolean(editingItem?.isAiEstimated));
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiMeta, setAiMeta] = useState<{
+    confidence: string;
+    rangeLabel: string;
+    limitationsNote: string;
+    baselineCalories: string;
+    baselineProtein: string;
+    baselineCarbs: string;
+    baselineFat: string;
+  } | null>(null);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
 
   const {
@@ -131,21 +137,60 @@ function AddMealItemContent({
     }
   };
 
-  const handleRequestAiPreview = () => {
-    setValue('foodName', 'Ayam bakar, nasi, lalapan');
-    setValue('portionLabel', '1 porsi');
-    setValue('caloriesText', '810');
-    setValue('proteinText', '46');
-    setValue('carbsText', '86');
-    setValue('fatText', '28');
-    setAiPreviewGenerated(true);
+  const handleRequestAiPreview = async () => {
+    if (!localPhotoUri) {
+      setAiError('Pilih atau ambil foto makanan terlebih dahulu sebelum analisis AI.');
+      return;
+    }
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const estimate = await requestFoodPhotoEstimate(localPhotoUri);
+      const primary = estimate.items[0];
+      const totalCal = Math.round(estimate.items.reduce((s, i) => s + i.calories, 0));
+      const minCal = Math.round(estimate.items.reduce((s, i) => s + i.calories_min, 0));
+      const maxCal = Math.round(estimate.items.reduce((s, i) => s + i.calories_max, 0));
+      const totalPro = Number(estimate.items.reduce((s, i) => s + i.protein_g, 0).toFixed(1));
+      const totalCarb = Number(estimate.items.reduce((s, i) => s + i.carbs_g, 0).toFixed(1));
+      const totalFat = Number(estimate.items.reduce((s, i) => s + i.fat_g, 0).toFixed(1));
+
+      const combinedNames = estimate.items.map((i) => i.food_name).join(', ');
+      setValue('foodName', combinedNames || primary.food_name);
+      setValue('portionLabel', primary.portion_label);
+      setValue('caloriesText', String(totalCal));
+      setValue('proteinText', String(totalPro));
+      setValue('carbsText', String(totalCarb));
+      setValue('fatText', String(totalFat));
+
+      setAiMeta({
+        confidence:
+          estimate.confidence === 'high'
+            ? 'Tinggi'
+            : estimate.confidence === 'medium'
+              ? 'Sedang'
+              : 'Rendah',
+        rangeLabel: `${minCal}-${maxCal} kcal`,
+        limitationsNote: estimate.limitations_note,
+        baselineCalories: String(totalCal),
+        baselineProtein: String(totalPro),
+        baselineCarbs: String(totalCarb),
+        baselineFat: String(totalFat),
+      });
+      setAiPreviewGenerated(true);
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : 'Gagal menganalisis foto makanan dengan Gemini.'
+      );
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const onSubmit = handleSubmit((values) => {
-    const calories = parseNullableNumber(values.caloriesText);
-    const proteinG = parseNullableNumber(values.proteinText);
-    const carbsG = parseNullableNumber(values.carbsText);
-    const fatG = parseNullableNumber(values.fatText);
+    const calories = parseNullableDecimal(values.caloriesText);
+    const proteinG = parseNullableDecimal(values.proteinText);
+    const carbsG = parseNullableDecimal(values.carbsText);
+    const fatG = parseNullableDecimal(values.fatText);
 
     if (Number.isNaN(calories)) {
       setError('caloriesText', { message: 'Harus angka >= 0' });
@@ -166,10 +211,11 @@ function AddMealItemContent({
 
     const wasCorrected =
       aiPreviewGenerated &&
-      (values.caloriesText !== '810' ||
-        values.proteinText !== '46' ||
-        values.carbsText !== '86' ||
-        values.fatText !== '28');
+      Boolean(aiMeta) &&
+      (values.caloriesText !== aiMeta?.baselineCalories ||
+        values.proteinText !== aiMeta?.baselineProtein ||
+        values.carbsText !== aiMeta?.baselineCarbs ||
+        values.fatText !== aiMeta?.baselineFat);
 
     onSaveItem({
       id: editingItem?.id,
@@ -271,14 +317,29 @@ function AddMealItemContent({
                 <Text className="mt-2 text-2xs text-muted-foreground">{photoStatusMsg}</Text>
               ) : null}
 
+              {aiError ? (
+                <View className="mt-3 rounded-xl border border-red-500/35 bg-destructive/20 p-3">
+                  <Text className="text-xs text-red-300">{aiError}</Text>
+                </View>
+              ) : null}
+
               {!aiPreviewGenerated && !isReadOnly ? (
                 <Button
                   size="default"
+                  disabled={aiLoading}
                   className="mt-3 rounded-xl"
-                  onPress={handleRequestAiPreview}>
-                  <ScanLine size={16} color={Tone.white} strokeWidth={2} />
+                  onPress={() => void handleRequestAiPreview()}>
+                  {aiLoading ? (
+                    <ActivityIndicator size="small" color={Tone.white} />
+                  ) : (
+                    <ScanLine size={16} color={Tone.white} strokeWidth={2} />
+                  )}
                   <Text className="text-sm font-semibold text-primary-foreground">
-                    Analisis dengan AI
+                    {aiLoading
+                      ? 'Menganalisis dengan Gemini 2.5 Flash...'
+                      : aiError
+                        ? 'Coba Lagi Analisis AI'
+                        : 'Analisis dengan AI'}
                   </Text>
                 </Button>
               ) : aiPreviewGenerated ? (
@@ -290,12 +351,14 @@ function AddMealItemContent({
                     </Text>
                   </View>
                   <Text className="mt-1 text-2xs text-muted-foreground">
-                    Rentang referensi 760-890 kcal · Keyakinan: Sedang
+                    Rentang {aiMeta?.rangeLabel ?? 'estimasi'} · Keyakinan:{' '}
+                    {aiMeta?.confidence ?? 'Sedang'}
                   </Text>
                   <View className="mt-2 flex-row items-center gap-1.5">
                     <Info size={13} color={Tone.primaryLight} strokeWidth={2} />
                     <Text className="flex-1 text-2xs text-muted-foreground">
-                      Porsi dan angka kalori dapat dikoreksi sebelum disimpan.
+                      {aiMeta?.limitationsNote ??
+                        'Porsi dan angka kalori dapat dikoreksi sebelum disimpan.'}
                     </Text>
                   </View>
                 </View>

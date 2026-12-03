@@ -7,11 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import {
-  addDaysToLocalDate,
   formatIndonesianDate,
   formatShortIndonesianDate,
   formatWeekRange,
-  getShortDayName,
+  getRollingDateRange,
   isFutureLocalDate,
   isWithinEditWindow,
   parseLocalDate,
@@ -26,17 +25,13 @@ import { PostureChecklistCard } from '@/features/recovery/components/posture-che
 import { ReadinessHeroCard } from '@/features/recovery/components/readiness-hero-card';
 import { RecoveryKpiRow } from '@/features/recovery/components/recovery-kpi-row';
 import { SleepWeekCard } from '@/features/recovery/components/sleep-week-card';
-import {
-  DELOAD_NOTICE_SAMPLE,
-  INITIAL_HERO_SNAPSHOT,
-  PLANNED_REST_DAYS_WEEK,
-  type ComplaintEntry,
-  type RecoveryDayEntry,
-} from '@/features/recovery/recovery.sample';
+import type { ComplaintEntry } from '@/features/recovery/recovery.sample';
 import {
   buildReadinessSummary,
+  buildRecoveryWeekEntries,
   computeRecoveryAverages,
   deriveReadinessLabel,
+  detectDeloadAlert,
 } from '@/features/recovery/services/recoveryStats';
 import { Tone } from '@/theme/tokens';
 
@@ -64,41 +59,18 @@ export default function RecoveryScreen() {
   const isReadOnly =
     isFutureLocalDate(selectedDate, todayDate) || !isWithinEditWindow(selectedDate, todayDate);
 
-  const weekDates = useMemo(() => {
-    const arr: string[] = [];
-    for (let offset = -6; offset <= 0; offset += 1) {
-      arr.push(addDaysToLocalDate(todayDate, offset));
-    }
-    return arr;
-  }, [todayDate]);
-
-  const weekEntries: RecoveryDayEntry[] = useMemo(() => {
-    return weekDates.map((localDate) => {
-      const rec = recoveryLogs[localDate];
-      const sch = workoutSchedules[localDate];
-      const isLogged = rec && (rec.sleepMinutes !== null || rec.energy !== null || rec.fatigue !== null);
-      const trainingType: RecoveryDayEntry['trainingType'] = !isLogged && localDate === todayDate
-        ? rec?.isRestDay
-          ? 'rest'
-          : 'unlogged'
-        : rec?.isRestDay || sch?.dayType === 'rest'
-          ? 'rest'
-          : 'workout';
-
-      return {
-        id: localDate,
-        dayShort: getShortDayName(localDate),
-        dateLabel: formatShortIndonesianDate(localDate, false),
-        sleepMinutes: rec?.sleepMinutes ?? null,
-        sleepTargetMinutes: targets.targetSleepMin,
-        energy: rec?.energy ?? null,
-        fatigue: rec?.fatigue ?? null,
-        sleepQuality: rec?.sleepQuality ?? null,
-        trainingType,
-        isToday: localDate === todayDate,
-      };
-    });
-  }, [recoveryLogs, targets.targetSleepMin, todayDate, weekDates, workoutSchedules]);
+  const weekDates = useMemo(() => getRollingDateRange(todayDate, 7), [todayDate]);
+  const weekEntries = useMemo(
+    () =>
+      buildRecoveryWeekEntries({
+        weekDates,
+        todayDate,
+        targetSleepMin: targets.targetSleepMin,
+        recoveryLogs,
+        workoutSchedules,
+      }),
+    [recoveryLogs, targets.targetSleepMin, todayDate, weekDates, workoutSchedules]
+  );
 
   const selectedRec = useMemo(
     () =>
@@ -114,40 +86,23 @@ export default function RecoveryScreen() {
   );
 
   const averages = useMemo(() => computeRecoveryAverages(weekEntries), [weekEntries]);
-
   const restDaysCount = useMemo(
     () => weekEntries.filter((entry) => entry.trainingType === 'rest').length,
     [weekEntries]
   );
-
-  const hasLoggedSelected =
-    selectedRec.sleepMinutes !== null ||
-    selectedRec.energy !== null ||
-    selectedRec.fatigue !== null;
-
-  const heroData = useMemo(() => {
-    if (!hasLoggedSelected && selectedDate === todayDate) {
-      return INITIAL_HERO_SNAPSHOT;
-    }
-    return {
-      statusLabel: deriveReadinessLabel(
-        selectedRec.sleepMinutes,
-        selectedRec.fatigue,
-        selectedRec.energy
-      ),
-      sleepMinutes: selectedRec.sleepMinutes,
-      fatigue: selectedRec.fatigue,
-      energy: selectedRec.energy,
-      summaryText: buildReadinessSummary(selectedRec.sleepMinutes, selectedRec.fatigue),
-      footnote: INITIAL_HERO_SNAPSHOT.footnote,
-    };
-  }, [hasLoggedSelected, selectedDate, selectedRec, todayDate]);
+  const plannedRestCount = useMemo(
+    () => weekDates.filter((d) => workoutSchedules[d]?.dayType === 'rest').length || 2,
+    [weekDates, workoutSchedules]
+  );
+  const deloadAlert = useMemo(
+    () => detectDeloadAlert(weekEntries, targets.targetSleepMin),
+    [targets.targetSleepMin, weekEntries]
+  );
 
   const currentPosture = postureLogs[selectedDate] ?? {
     completedRoutineIds: [],
     complaintNotes: null,
   };
-
   const complaintItems: ComplaintEntry[] = useMemo(
     () =>
       complaints.slice(0, 5).map((c) => ({
@@ -207,12 +162,16 @@ export default function RecoveryScreen() {
         ) : null}
 
         <ReadinessHeroCard
-          statusLabel={heroData.statusLabel}
-          summaryText={heroData.summaryText}
-          sleepMinutes={heroData.sleepMinutes}
-          fatigue={heroData.fatigue}
-          energy={heroData.energy}
-          footnote={heroData.footnote}
+          statusLabel={deriveReadinessLabel(
+            selectedRec.sleepMinutes,
+            selectedRec.fatigue,
+            selectedRec.energy
+          )}
+          summaryText={buildReadinessSummary(selectedRec.sleepMinutes, selectedRec.fatigue)}
+          sleepMinutes={selectedRec.sleepMinutes}
+          fatigue={selectedRec.fatigue}
+          energy={selectedRec.energy}
+          footnote="Dihitung otomatis dari data kamu, bukan AI."
         />
 
         <SleepWeekCard
@@ -222,22 +181,18 @@ export default function RecoveryScreen() {
 
         <RecoveryKpiRow averages={averages} targetSleepMinutes={targets.targetSleepMin} />
 
-        {DELOAD_NOTICE_SAMPLE.active ? (
+        {deloadAlert?.active ? (
           <Card className="mt-4 border-primary/35 bg-primary-soft/55 p-4">
             <View className="flex-row items-start gap-3">
               <View className="mt-0.5">
                 <AlertTriangle size={18} color={Tone.primaryLight} strokeWidth={2} />
               </View>
               <View className="flex-1">
-                <Text className="text-sm font-semibold text-foreground">
-                  {DELOAD_NOTICE_SAMPLE.title}
-                </Text>
+                <Text className="text-sm font-semibold text-foreground">{deloadAlert.title}</Text>
                 <Text className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  {DELOAD_NOTICE_SAMPLE.message}
+                  {deloadAlert.message}
                 </Text>
-                <Text className="mt-2 text-xs text-muted-foreground">
-                  {DELOAD_NOTICE_SAMPLE.footnote}
-                </Text>
+                <Text className="mt-2 text-xs text-muted-foreground">{deloadAlert.footnote}</Text>
               </View>
             </View>
           </Card>
@@ -247,7 +202,7 @@ export default function RecoveryScreen() {
           <View className="flex-1">
             <Text className="text-sm font-semibold text-foreground">Hari istirahat minggu ini</Text>
             <Text className="mt-0.5 text-xs text-muted-foreground">
-              {restDaysCount} dari {PLANNED_REST_DAYS_WEEK} sesuai jadwal
+              {restDaysCount} dari {plannedRestCount} sesuai jadwal
             </Text>
           </View>
           {!isReadOnly ? (

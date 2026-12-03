@@ -1,4 +1,10 @@
-import { formatDuration } from '@/core/utils/date';
+import { averageIgnoringNull } from '@/core/engine/aggregators';
+import type { RecoveryDayRecord, WorkoutScheduleRecord } from '@/core/store/seedData';
+import {
+  formatDuration,
+  formatShortIndonesianDate,
+  getShortDayName,
+} from '@/core/utils/date';
 
 import type { RecoveryDayEntry } from '../recovery.sample';
 
@@ -9,21 +15,11 @@ export type RecoveryAverages = {
   loggedSleepDays: number;
 };
 
-/**
- * Pure deterministic average that ignores NULL entries (never coerces NULL to 0).
- */
-function averageNullable(values: (number | null)[]): number | null {
-  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (valid.length === 0) return null;
-  const total = valid.reduce((acc, item) => acc + item, 0);
-  return total / valid.length;
-}
-
 export function computeRecoveryAverages(days: RecoveryDayEntry[]): RecoveryAverages {
   const sleepValues = days.map((d) => d.sleepMinutes);
-  const avgSleepRaw = averageNullable(sleepValues);
-  const avgEnergyRaw = averageNullable(days.map((d) => d.energy));
-  const avgFatigueRaw = averageNullable(days.map((d) => d.fatigue));
+  const avgSleepRaw = averageIgnoringNull(sleepValues);
+  const avgEnergyRaw = averageIgnoringNull(days.map((d) => d.energy));
+  const avgFatigueRaw = averageIgnoringNull(days.map((d) => d.fatigue));
 
   return {
     avgSleepMinutes: avgSleepRaw !== null ? Math.round(avgSleepRaw) : null,
@@ -67,4 +63,58 @@ export function buildReadinessSummary(
     return 'Isi log tidur dan kondisi tubuh hari ini untuk menghitung status pemulihan.';
   }
   return `${parts.join(', ')}, dan 2 hari terakhir tidak ada sesi berat.`;
+}
+
+export function buildRecoveryWeekEntries(params: {
+  weekDates: string[];
+  todayDate: string;
+  targetSleepMin: number;
+  recoveryLogs: Record<string, RecoveryDayRecord>;
+  workoutSchedules: Record<string, WorkoutScheduleRecord>;
+}): RecoveryDayEntry[] {
+  const { weekDates, todayDate, targetSleepMin, recoveryLogs, workoutSchedules } = params;
+  return weekDates.map((localDate) => {
+    const rec = recoveryLogs[localDate];
+    const sch = workoutSchedules[localDate];
+    const isLogged =
+      rec && (rec.sleepMinutes !== null || rec.energy !== null || rec.fatigue !== null);
+    const trainingType: RecoveryDayEntry['trainingType'] =
+      rec?.isRestDay || sch?.dayType === 'rest'
+        ? 'rest'
+        : isLogged || sch?.status === 'completed'
+          ? 'workout'
+          : 'unlogged';
+
+    return {
+      id: localDate,
+      dayShort: getShortDayName(localDate),
+      dateLabel: formatShortIndonesianDate(localDate, false),
+      sleepMinutes: rec?.sleepMinutes ?? null,
+      sleepTargetMinutes: targetSleepMin,
+      energy: rec?.energy ?? null,
+      fatigue: rec?.fatigue ?? null,
+      sleepQuality: rec?.sleepQuality ?? null,
+      trainingType,
+      isToday: localDate === todayDate,
+    };
+  });
+}
+
+export function detectDeloadAlert(weekEntries: RecoveryDayEntry[], targetSleepMin: number) {
+  const lowSleepDays = weekEntries.filter(
+    (d) => d.sleepMinutes !== null && d.sleepMinutes < targetSleepMin - 60
+  ).length;
+  const highFatigueDays = weekEntries.filter(
+    (d) => d.fatigue !== null && d.fatigue >= 4
+  ).length;
+  if (lowSleepDays >= 2 || highFatigueDays >= 2) {
+    return {
+      active: true,
+      title: 'Cek recovery / deload ringan',
+      message:
+        'Durasi tidur tercatat di bawah target atau skor kelelahan tinggi. Pertimbangkan evaluasi tidur atau istirahat tambahan.',
+      footnote: 'Muncul hanya bila syarat terpenuhi.',
+    };
+  }
+  return null;
 }

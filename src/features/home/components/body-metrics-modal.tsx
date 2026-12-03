@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { BodyMetricsRecord, ModuleStatus } from '@/core/store/seedData';
+import { parseNullableDecimal } from '@/core/utils/format';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
 
@@ -38,13 +39,6 @@ type BodyMetricsModalProps = {
     status: Exclude<ModuleStatus, 'empty'>
   ) => void;
 };
-
-function parseNullableDecimal(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : Number.NaN;
-}
 
 function BodyMetricsContent({
   localDate,

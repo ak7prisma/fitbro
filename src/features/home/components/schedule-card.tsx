@@ -10,7 +10,6 @@ export type ScheduleCardSummary = {
   split: string;
   focus: string;
   exerciseCount: number;
-  location: string;
   dayType: 'workout' | 'rest';
   status: 'planned' | 'completed' | 'skipped' | 'rescheduled';
 };
@@ -45,7 +44,7 @@ export function ScheduleCard({ schedule }: { schedule: ScheduleCardSummary }) {
             <Text className="text-xs text-muted-foreground">
               {schedule.dayType === 'rest'
                 ? 'Fokus pemulihan & tidur cukup'
-                : `${schedule.exerciseCount} gerakan · ${schedule.location}`}
+                : `${schedule.exerciseCount} gerakan terjadwal`}
             </Text>
           </View>
         </View>
