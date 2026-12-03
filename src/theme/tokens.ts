@@ -1,6 +1,7 @@
 export const Tone = {
   background: '#0B0A10',
   foreground: '#F5F3FA',
+  white: '#FFFFFF',
   card: '#14121C',
   muted: '#1A1723',
   mutedForeground: '#A1A1AA',
@@ -16,4 +17,6 @@ export const Tone = {
   posture: '#2DD4BF',
   ai: '#8B5CF6',
   destructive: '#7F1D1D',
+  dangerText: '#FCA5A5',
+  dangerBright: '#F87171',
 } as const;
