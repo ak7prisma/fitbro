@@ -98,6 +98,24 @@ export type WorkoutScheduleRecord = {
   deletedAt: string | null;
 };
 
+export type WeekdayKey = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type WeeklyScheduleSlot = {
+  weekday: WeekdayKey;
+  dayType: 'workout' | 'rest';
+  splitName: string;
+  muscleGroups: string[];
+  exercises: ScheduleExerciseTarget[];
+};
+
+export type WorkoutPresetRecord = {
+  id: string;
+  name: string;
+  muscleGroups: string[];
+  exercises: ScheduleExerciseTarget[];
+  isCustom: boolean;
+};
+
 export type WorkoutSetRecord = {
   id: string;
   sessionId?: string;
@@ -214,6 +232,8 @@ export type SeedState = {
   mealItems: MealItemRecord[];
   hydrationLogs: HydrationRecord[];
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
+  weeklyTemplate: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
+  workoutPresets: WorkoutPresetRecord[];
   workoutSets: WorkoutSetRecord[];
   postureRoutines: PostureRoutineRecord[];
   postureLogs: Record<string, PostureDayRecord>;
@@ -304,6 +324,54 @@ export const STANDARD_POSTURE_ROUTINES: Omit<PostureRoutineRecord, 'id'>[] = [
  * Creates a clean initial state backed by standard starter catalog (no fake daily logs).
  * Real daily logs & user rows are fetched/seeded from Supabase PostgreSQL on launch.
  */
+function buildStarterPresets(exercises: ExerciseRecord[]): WorkoutPresetRecord[] {
+  const byMuscles = (muscles: ExerciseRecord['primaryMuscle'][]) =>
+    exercises
+      .filter((e) => muscles.includes(e.primaryMuscle) && e.deletedAt === null)
+      .slice(0, 5)
+      .map((ex) => ({
+        id: generateUuid(),
+        exerciseId: ex.id,
+        name: ex.name,
+        muscleGroup: ex.primaryMuscle,
+        targetSets: 3,
+        repMin: 8,
+        repMax: 12,
+        targetRpe: 8,
+      }));
+
+  return [
+    {
+      id: 'preset-push',
+      name: 'Push',
+      muscleGroups: ['Upper chest', 'Mid chest', 'Side delt', 'Triceps'],
+      exercises: byMuscles(['Upper chest', 'Mid chest', 'Side delt', 'Triceps']),
+      isCustom: false,
+    },
+    {
+      id: 'preset-pull',
+      name: 'Pull',
+      muscleGroups: ['Lats', 'Mid back', 'Rear delt', 'Biceps'],
+      exercises: byMuscles(['Lats', 'Mid back', 'Rear delt', 'Biceps']),
+      isCustom: false,
+    },
+    {
+      id: 'preset-legs',
+      name: 'Legs',
+      muscleGroups: ['Quadriceps', 'Hamstring', 'Glutes', 'Calves'],
+      exercises: byMuscles(['Quadriceps', 'Hamstring', 'Glutes', 'Calves']),
+      isCustom: false,
+    },
+    {
+      id: 'preset-upper',
+      name: 'Upper',
+      muscleGroups: ['Mid chest', 'Lats', 'Side delt', 'Triceps'],
+      exercises: byMuscles(['Mid chest', 'Lats', 'Side delt', 'Triceps']),
+      isCustom: false,
+    },
+  ];
+}
+
 export function createCleanStarterState(todayDate: string = getLocalDateString()): SeedState {
   const gymLocations: GymLocationRecord[] = [
     {
@@ -364,6 +432,8 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
     mealItems: [],
     hydrationLogs: [],
     workoutSchedules: {},
+    weeklyTemplate: {},
+    workoutPresets: buildStarterPresets(exercises),
     workoutSets: [],
     postureRoutines,
     postureLogs: {},

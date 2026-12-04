@@ -10,7 +10,10 @@ import type {
   MealItemRecord,
   ModuleStatus,
   RecoveryDayRecord,
+  ScheduleExerciseTarget,
   SeedState,
+  WeekdayKey,
+  WeeklyScheduleSlot,
 } from './seedData';
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -57,6 +60,22 @@ export type FitBroActions = {
   }) => void;
   toggleScheduleDayType: (localDate: string) => void;
   updateScheduleSplit: (localDate: string, splitName: string, muscleGroups: string[]) => void;
+  saveWeekdayTemplate: (weekday: WeekdayKey, slot: Omit<WeeklyScheduleSlot, 'weekday'>) => void;
+  toggleWeekdayRest: (weekday: WeekdayKey) => void;
+  createWorkoutPreset: (input: {
+    name: string;
+    muscleGroups: string[];
+    exercises: ScheduleExerciseTarget[];
+  }) => string;
+  updateWorkoutPreset: (
+    presetId: string,
+    input: {
+      name: string;
+      muscleGroups: string[];
+      exercises: ScheduleExerciseTarget[];
+    }
+  ) => void;
+  deleteWorkoutPreset: (presetId: string) => void;
   skipScheduledWorkout: (localDate: string) => ActionResult;
   restoreScheduledWorkout: (localDate: string) => ActionResult;
   rescheduleWorkout: (fromDate: string, toDate: string) => ActionResult;

@@ -2,7 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
+import {
+  deriveWeeklyTemplateFromSchedules,
+  hydratePresetsWithExercises,
+} from '@/features/workout/services/weeklySchedule';
+
 import { bootstrapFromSupabase, type CloudSyncResult } from '../sync/supabaseSync';
+import { getLocalDateString } from '../utils/date';
 import { createCleanStarterState } from './seedData';
 import { createAiSlice } from './slices/aiSlice';
 import { createBodyNutritionSlice } from './slices/bodyNutritionSlice';
@@ -56,6 +62,10 @@ export const useFitBroStore = create<FitBroStore>()(
         ...createCleanStarterState(),
 
         bootstrapCloudSync: async () => {
+          const freshToday = getLocalDateString();
+          if (get().todayDate !== freshToday) {
+            set({ todayDate: freshToday, selectedDate: freshToday });
+          }
           if (get().isOfflineSimulated) {
             set({ syncStatus: 'offline', syncError: null });
             return;
@@ -63,13 +73,25 @@ export const useFitBroStore = create<FitBroStore>()(
           set({ syncStatus: 'syncing', syncError: null });
           const res = await bootstrapFromSupabase();
           if (res.ok) {
-            set((state) => ({
-              ...state,
-              ...res.state,
-              cloudUserId: res.userId,
-              syncStatus: 'synced',
-              syncError: null,
-            }));
+            set((state) => {
+              const hasLocalTemplate = Object.keys(state.weeklyTemplate).length > 0;
+              const nextExercises = res.state.exercises ?? state.exercises;
+              const nextSchedules = res.state.workoutSchedules ?? state.workoutSchedules;
+              return {
+                ...state,
+                ...res.state,
+                weeklyTemplate: hasLocalTemplate
+                  ? state.weeklyTemplate
+                  : deriveWeeklyTemplateFromSchedules(nextSchedules),
+                workoutPresets: hydratePresetsWithExercises(
+                  state.workoutPresets,
+                  nextExercises
+                ),
+                cloudUserId: res.userId,
+                syncStatus: 'synced',
+                syncError: null,
+              };
+            });
           } else {
             set({ syncStatus: res.status, syncError: res.error });
           }
@@ -98,9 +120,13 @@ export const useFitBroStore = create<FitBroStore>()(
     {
       name: 'fitbro-local-store-v2',
       storage: createJSONStorage(() => safeStorage),
+      onRehydrateStorage: () => (rehydrated) => {
+        if (!rehydrated) return;
+        const freshToday = getLocalDateString();
+        rehydrated.todayDate = freshToday;
+        rehydrated.selectedDate = freshToday;
+      },
       partialize: (state) => ({
-        todayDate: state.todayDate,
-        selectedDate: state.selectedDate,
         cloudUserId: state.cloudUserId,
         lastSyncedAt: state.lastSyncedAt,
         profile: state.profile,
@@ -115,6 +141,8 @@ export const useFitBroStore = create<FitBroStore>()(
         mealItems: state.mealItems,
         hydrationLogs: state.hydrationLogs,
         workoutSchedules: state.workoutSchedules,
+        weeklyTemplate: state.weeklyTemplate,
+        workoutPresets: state.workoutPresets,
         workoutSets: state.workoutSets,
         postureRoutines: state.postureRoutines,
         postureLogs: state.postureLogs,

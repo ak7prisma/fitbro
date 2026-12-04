@@ -96,4 +96,56 @@ describe('FitBro Zustand store rules & DB mappers', () => {
       'approved'
     );
   });
+
+  it('saves repeating weekday schedule, toggles rest, and creates custom presets', () => {
+    const store = useFitBroStore.getState();
+    const firstEx = store.exercises[0];
+    const presetId = store.createWorkoutPreset({
+      name: 'Upper Fokus',
+      muscleGroups: [firstEx.primaryMuscle],
+      exercises: [
+        {
+          id: 'tmp-1',
+          exerciseId: firstEx.id,
+          name: firstEx.name,
+          muscleGroup: firstEx.primaryMuscle,
+          targetSets: 4,
+          repMin: 6,
+          repMax: 8,
+          targetRpe: 8.5,
+        },
+      ],
+    });
+
+    const createdPreset = useFitBroStore
+      .getState()
+      .workoutPresets.find((p) => p.id === presetId);
+    expect(createdPreset?.isCustom).toBe(true);
+    expect(createdPreset?.exercises).toHaveLength(1);
+
+    useFitBroStore.getState().updateWorkoutPreset(presetId, {
+      name: 'Upper Fokus V2',
+      muscleGroups: [firstEx.primaryMuscle],
+      exercises: createdPreset?.exercises ?? [],
+    });
+    expect(
+      useFitBroStore.getState().workoutPresets.find((p) => p.id === presetId)?.name
+    ).toBe('Upper Fokus V2');
+
+    useFitBroStore.getState().saveWeekdayTemplate(1, {
+      dayType: 'workout',
+      splitName: 'Upper Fokus',
+      muscleGroups: [firstEx.primaryMuscle],
+      exercises: createdPreset?.exercises ?? [],
+    });
+
+    expect(useFitBroStore.getState().weeklyTemplate[1]?.dayType).toBe('workout');
+    expect(useFitBroStore.getState().weeklyTemplate[1]?.splitName).toBe('Upper Fokus');
+
+    useFitBroStore.getState().toggleWeekdayRest(1);
+    expect(useFitBroStore.getState().weeklyTemplate[1]?.dayType).toBe('rest');
+
+    useFitBroStore.getState().deleteWorkoutPreset(presetId);
+    expect(useFitBroStore.getState().workoutPresets.some((p) => p.id === presetId)).toBe(false);
+  });
 });

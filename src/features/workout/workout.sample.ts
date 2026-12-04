@@ -1,4 +1,10 @@
-export type DayStatus = 'completed' | 'rest' | 'planned' | 'skipped' | 'rescheduled';
+export type DayStatus =
+  | 'completed'
+  | 'rest'
+  | 'planned'
+  | 'skipped'
+  | 'rescheduled'
+  | 'missed';
 
 export type WorkoutExerciseTarget = {
   id: string;

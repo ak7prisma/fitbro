@@ -1,16 +1,14 @@
 import {
+  cloneExerciseTargets,
+  resolveScheduleForDate,
+} from '@/features/workout/services/weeklySchedule';
+
+import {
   syncCompletedWorkoutToCloud,
-  syncExerciseToCloud,
-  syncGymLocationToCloud,
   syncWorkoutScheduleToCloud,
 } from '../../sync/supabaseSync';
 import { generateUuid } from '../../utils/uuid';
-import type {
-  ExerciseRecord,
-  GymLocationRecord,
-  WorkoutScheduleRecord,
-  WorkoutSetRecord,
-} from '../seedData';
+import type { WorkoutScheduleRecord, WorkoutSetRecord } from '../seedData';
 import {
   buildUpdatedDailyModuleMap,
   defaultTargetsForSplit,
@@ -18,6 +16,7 @@ import {
   markEvaluationsStaleForDate,
 } from '../storeHelpers';
 import type { FitBroActions, SliceContext } from '../storeTypes';
+import { createWorkoutTemplateSlice } from './workoutTemplateSlice';
 
 type WorkoutSlice = Pick<
   FitBroActions,
@@ -26,48 +25,30 @@ type WorkoutSlice = Pick<
   | 'addCustomExercise'
   | 'toggleScheduleDayType'
   | 'updateScheduleSplit'
+  | 'saveWeekdayTemplate'
+  | 'toggleWeekdayRest'
+  | 'createWorkoutPreset'
+  | 'updateWorkoutPreset'
+  | 'deleteWorkoutPreset'
   | 'skipScheduledWorkout'
   | 'restoreScheduledWorkout'
   | 'rescheduleWorkout'
   | 'completeWorkoutSession'
 >;
 
-export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): WorkoutSlice {
+export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
+  const { set, get, runCloudSync } = ctx;
+
   return {
-    setActiveGymLocation: (locationId) => set({ activeLocationId: locationId }),
-
-    addGymLocation: (name, equipment) => {
-      const newLoc: GymLocationRecord = {
-        id: generateUuid(),
-        name: name.trim(),
-        equipment,
-      };
-      set((state) => ({
-        gymLocations: [...state.gymLocations, newLoc],
-        activeLocationId: newLoc.id,
-      }));
-      runCloudSync(() => syncGymLocationToCloud(newLoc));
-    },
-
-    addCustomExercise: (input) => {
-      const newEx: ExerciseRecord = {
-        id: generateUuid(),
-        name: input.name.trim(),
-        primaryMuscle: input.primaryMuscle,
-        secondaryMuscles: input.secondaryMuscles,
-        equipment: input.equipment,
-        isCustom: true,
-        deletedAt: null,
-      };
-      set((state) => ({
-        exercises: [newEx, ...state.exercises],
-      }));
-      runCloudSync(() => syncExerciseToCloud(newEx));
-    },
+    ...createWorkoutTemplateSlice(ctx),
 
     toggleScheduleDayType: (localDate) => {
       const state = get();
-      const existing = state.workoutSchedules[localDate];
+      const existing = resolveScheduleForDate(
+        localDate,
+        state.workoutSchedules,
+        state.weeklyTemplate
+      );
       let updated: WorkoutScheduleRecord;
 
       if (!existing) {
@@ -92,6 +73,7 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
             : existing.splitName;
         updated = {
           ...existing,
+          id: existing.id.startsWith('tpl-') ? generateUuid() : existing.id,
           dayType: nextIsRest ? 'rest' : 'workout',
           splitName: nextSplit,
           status: 'planned',
@@ -116,10 +98,15 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
 
     updateScheduleSplit: (localDate, splitName, muscleGroups) => {
       const state = get();
-      const existing = state.workoutSchedules[localDate];
+      const existing = resolveScheduleForDate(
+        localDate,
+        state.workoutSchedules,
+        state.weeklyTemplate
+      );
       const updated: WorkoutScheduleRecord = existing
         ? {
             ...existing,
+            id: existing.id.startsWith('tpl-') ? generateUuid() : existing.id,
             dayType: 'workout',
             splitName,
             status: existing.status === 'skipped' ? 'planned' : existing.status,
@@ -149,11 +136,20 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
     },
 
     skipScheduledWorkout: (localDate) => {
-      const current = get().workoutSchedules[localDate];
+      const state = get();
+      const current = resolveScheduleForDate(
+        localDate,
+        state.workoutSchedules,
+        state.weeklyTemplate
+      );
       if (!current) return { ok: false, error: 'Jadwal tidak ditemukan.' };
-      const updated: WorkoutScheduleRecord = { ...current, status: 'skipped' };
-      set((state) => ({
-        workoutSchedules: { ...state.workoutSchedules, [localDate]: updated },
+      const updated: WorkoutScheduleRecord = {
+        ...current,
+        id: current.id.startsWith('tpl-') ? generateUuid() : current.id,
+        status: 'skipped',
+      };
+      set((s) => ({
+        workoutSchedules: { ...s.workoutSchedules, [localDate]: updated },
       }));
       runCloudSync(() => syncWorkoutScheduleToCloud(updated));
       return { ok: true };
@@ -175,7 +171,12 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
     },
 
     rescheduleWorkout: (fromDate, toDate) => {
-      const source = get().workoutSchedules[fromDate];
+      const state = get();
+      const source = resolveScheduleForDate(
+        fromDate,
+        state.workoutSchedules,
+        state.weeklyTemplate
+      );
       if (!source || source.dayType === 'rest') {
         return { ok: false, error: 'Tidak ada jadwal latihan untuk dipindahkan.' };
       }
@@ -184,6 +185,7 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
       }
       const updatedSource: WorkoutScheduleRecord = {
         ...source,
+        id: source.id.startsWith('tpl-') ? generateUuid() : source.id,
         status: 'rescheduled',
         rescheduledToDate: toDate,
       };
@@ -196,13 +198,13 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
         rescheduledToDate: null,
         locationId: source.locationId,
         muscleGroups: source.muscleGroups,
-        exercises: source.exercises.map((ex) => ({ ...ex, id: generateUuid() })),
+        exercises: cloneExerciseTargets(source.exercises),
         deletedAt: null,
       };
 
-      set((state) => ({
+      set((s) => ({
         workoutSchedules: {
-          ...state.workoutSchedules,
+          ...s.workoutSchedules,
           [fromDate]: updatedSource,
           [toDate]: createdTarget,
         },
@@ -239,16 +241,28 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
         };
       });
 
-      const existingSchedule = get().workoutSchedules[localDate];
+      const stateNow = get();
+      const resolved = resolveScheduleForDate(
+        localDate,
+        stateNow.workoutSchedules,
+        stateNow.weeklyTemplate
+      );
+      const completedSchedule: WorkoutScheduleRecord | undefined = resolved
+        ? {
+            ...resolved,
+            id: resolved.id.startsWith('tpl-') ? generateUuid() : resolved.id,
+            status: 'completed',
+          }
+        : undefined;
 
       set((state) => {
         const keptOld = state.workoutSets.map((s) =>
           s.localDate === localDate && s.deletedAt === null ? { ...s, deletedAt: now } : s
         );
-        const nextSchedules = existingSchedule
+        const nextSchedules = completedSchedule
           ? {
               ...state.workoutSchedules,
-              [localDate]: { ...existingSchedule, status: 'completed' as const },
+              [localDate]: completedSchedule,
             }
           : state.workoutSchedules;
 
@@ -263,7 +277,7 @@ export function createWorkoutSlice({ set, get, runCloudSync }: SliceContext): Wo
         };
       });
 
-      runCloudSync(() => syncCompletedWorkoutToCloud(localDate, existingSchedule, newSets));
+      runCloudSync(() => syncCompletedWorkoutToCloud(localDate, completedSchedule, newSets));
       return { ok: true };
     },
   };
