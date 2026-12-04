@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { ensureAnonymousSession } from '../auth/anonymousAuth';
+import { extractProfileFromAuthUser, isRealUserSession } from '../auth/authService';
 import { getSupabaseClient } from '../auth/supabaseClient';
 import type { ModuleStatus, SeedState, SyncStatusType } from '../store/seedData';
 import { generateUuid } from '../utils/uuid';
@@ -25,6 +25,10 @@ export type AuthedContext = {
   ok: true;
   supabase: SupabaseClient;
   userId: string;
+  authProfile: {
+    displayName: string;
+    email: string;
+  };
 };
 
 export type DailyLogStatusPatch = Partial<{
@@ -61,19 +65,29 @@ export async function getAuthedContext(): Promise<
       error: 'Variabel EXPO_PUBLIC_SUPABASE_URL / ANON_KEY belum dikonfigurasi.',
     };
   }
-  const auth = await ensureAnonymousSession();
-  if (auth.mode !== 'authenticated') {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !isRealUserSession(data.session)) {
+      return {
+        ok: false,
+        status: 'offline',
+        error: error?.message ?? 'Silakan masuk dengan Email atau Google untuk menyinkronkan data.',
+      };
+    }
+
+    return {
+      ok: true,
+      supabase,
+      userId: data.session.user.id,
+      authProfile: extractProfileFromAuthUser(data.session.user),
+    };
+  } catch {
     return {
       ok: false,
       status: 'offline',
-      error: auth.reason,
+      error: 'Jaringan tidak tersedia; perubahan tersimpan lokal.',
     };
   }
-  return {
-    ok: true,
-    supabase,
-    userId: auth.userId,
-  };
 }
 
 export async function withAuthedSync(

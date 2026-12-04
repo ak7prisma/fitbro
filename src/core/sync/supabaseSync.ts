@@ -53,7 +53,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
     return { ok: false, status: ctx.status, error: ctx.error };
   }
 
-  const { supabase, userId } = ctx;
+  const { supabase, userId, authProfile } = ctx;
 
   try {
     const { data: profileRow, error: profileErr } = await supabase
@@ -67,7 +67,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
       return { ok: false, status: 'error', error: profileErr.message };
     }
     if (!profileRow) {
-      return seedStarterCloudUser(supabase, userId);
+      return seedStarterCloudUser(supabase, userId, authProfile);
     }
 
     const q = (table: string) => supabase.from(table).select('*').eq('user_id', userId).is('deleted_at', null);
@@ -112,6 +112,30 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
       q('ai_chat_messages').order('created_at', { ascending: true }),
     ]);
 
+    const firstTableError = [
+      locRes.error,
+      exRes.error,
+      dailyRes.error,
+      bodyRes.error,
+      mealsRes.error,
+      mealItemsRes.error,
+      photosRes.error,
+      hydRes.error,
+      schRes.error,
+      schExRes.error,
+      sessRes.error,
+      setsRes.error,
+      routineRes.error,
+      postureRes.error,
+      recRes.error,
+      evalRes.error,
+      chatSessRes.error,
+      chatMsgRes.error,
+    ].find(Boolean);
+    if (firstTableError) {
+      return { ok: false, status: 'error', error: firstTableError.message };
+    }
+
     const gymLocations = mapGymLocations(locRes.data ?? []);
     const exercises = mapExercises(exRes.data ?? []);
     const exerciseById = new Map(exercises.map((e) => [e.id, e]));
@@ -149,8 +173,8 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
         lastSyncedAt: nowIso,
         profile: {
           profileRowId: profileRow.id as string,
-          displayName: 'Nama Pengguna',
-          email: 'nama@email.com',
+          displayName: authProfile.displayName,
+          email: authProfile.email,
           weightUnit: (profileRow.weight_unit as 'kg' | 'lb') ?? 'kg',
           weekStartDay: Number(profileRow.week_start_day ?? 1) === 0 ? 'Minggu' : 'Senin',
         },

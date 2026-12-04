@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { StatusBanner } from '@/components/ui/status-banner';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import {
   BackupRestoreModal,
@@ -69,7 +70,7 @@ export default function SettingsScreen() {
   const toggleNotificationPref = useFitBroStore((s) => s.toggleNotificationPref);
   const exportBackupJson = useFitBroStore((s) => s.exportBackupJson);
   const restoreBackupJson = useFitBroStore((s) => s.restoreBackupJson);
-  const resetAllData = useFitBroStore((s) => s.resetAllData);
+  const signOutAccount = useFitBroStore((s) => s.signOutAccount);
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -126,10 +127,9 @@ export default function SettingsScreen() {
     await shareTextOrFile('fitbro-backup-v1.json', json, 'application/json');
   };
 
-  const handleConfirmReset = () => {
-    resetAllData();
+  const handleConfirmLogout = async () => {
     setIsLogoutOpen(false);
-    setStatusBanner('Sesi lokal direset ke pengaturan awal.');
+    await signOutAccount();
   };
 
   return (
@@ -144,16 +144,13 @@ export default function SettingsScreen() {
         <Text className="text-3xl font-bold tracking-tight text-foreground">Settings</Text>
 
         {statusBanner ? (
-          <View className="mt-3 flex-row items-center justify-between rounded-xl border border-primary/35 bg-primary-soft/75 px-3.5 py-2.5">
-            <Text className="flex-1 text-xs font-medium text-foreground">{statusBanner}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup pesan status"
-              onPress={() => setStatusBanner(null)}
-              className="ml-2 px-2 py-1">
-              <Text className="text-xs font-semibold text-primary-light">Tutup</Text>
-            </Pressable>
-          </View>
+          <StatusBanner
+            variant="info"
+            message={statusBanner}
+            actionLabel="Tutup"
+            onAction={() => setStatusBanner(null)}
+            className="mt-3"
+          />
         ) : null}
 
         <Card className="mt-4 p-4">
@@ -298,7 +295,7 @@ export default function SettingsScreen() {
       <LogoutConfirmModal
         visible={isLogoutOpen}
         onClose={() => setIsLogoutOpen(false)}
-        onConfirm={handleConfirmReset}
+        onConfirm={() => void handleConfirmLogout()}
       />
     </View>
   );

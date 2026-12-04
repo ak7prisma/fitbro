@@ -1,8 +1,5 @@
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
-
 import { generateUuid } from '../utils/uuid';
-import { getSupabaseClient } from './supabaseClient';
+import { getSupabaseClient, platformSecretStorage } from './supabaseClient';
 
 const TEMP_LOCAL_USER_ID_KEY = 'fitbro_temp_local_user_id';
 
@@ -11,27 +8,19 @@ export type AuthBootstrapResult =
   | { mode: 'offline_temp'; userId: string; reason: string };
 
 async function getOrCreateTempUserId(): Promise<string> {
-  if (Platform.OS === 'web') {
-    if (typeof window === 'undefined') return generateUuid();
-    const existing = window.localStorage.getItem(TEMP_LOCAL_USER_ID_KEY);
-    if (existing) return existing;
-    const created = generateUuid();
-    window.localStorage.setItem(TEMP_LOCAL_USER_ID_KEY, created);
-    return created;
-  }
-
-  const existing = await SecureStore.getItemAsync(TEMP_LOCAL_USER_ID_KEY);
+  const existing = await platformSecretStorage.getItem(TEMP_LOCAL_USER_ID_KEY);
   if (existing) return existing;
   const created = generateUuid();
-  await SecureStore.setItemAsync(TEMP_LOCAL_USER_ID_KEY, created);
+  await platformSecretStorage.setItem(TEMP_LOCAL_USER_ID_KEY, created);
   return created;
 }
 
+export async function clearTempLocalUserId(): Promise<void> {
+  await platformSecretStorage.removeItem(TEMP_LOCAL_USER_ID_KEY);
+}
+
 /**
- * Silent Anonymous Auth bootstrap (PRD Section 2 & flow.md):
- * 1. Reuse persisted Supabase session if available.
- * 2. Otherwise call signInAnonymously() silently in background.
- * 3. If offline or .env is not configured yet, fall back to a local temporary UUID.
+ * Legacy silent anonymous session helper retained for offline fallback diagnostics.
  */
 export async function ensureAnonymousSession(): Promise<AuthBootstrapResult> {
   const supabase = getSupabaseClient();

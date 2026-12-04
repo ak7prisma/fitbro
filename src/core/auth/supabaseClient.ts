@@ -6,11 +6,11 @@ const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 /**
- * Custom storage adapter for Supabase Auth:
- * - Android/iOS: stores tokens securely in Expo SecureStore.
- * - Web: uses localStorage in browser, and no-op during SSR.
+ * Cross-platform secret/key-value adapter:
+ * - Android/iOS: Expo SecureStore.
+ * - Web: browser localStorage (no-op on SSR).
  */
-const ExpoSecureStoreAdapter = {
+export const platformSecretStorage = {
   getItem: async (key: string): Promise<string | null> => {
     if (Platform.OS === 'web') {
       if (typeof window === 'undefined') return null;
@@ -60,10 +60,10 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (!cachedClient) {
     cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        storage: ExpoSecureStoreAdapter,
+        storage: platformSecretStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: Platform.OS === 'web',
       },
     });
   }

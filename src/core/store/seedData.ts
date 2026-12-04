@@ -196,7 +196,10 @@ export type AiChatMessageRecord = {
 
 export type SyncStatusType = 'idle' | 'syncing' | 'synced' | 'offline' | 'unconfigured' | 'error';
 
+export type AuthStatusType = 'checking' | 'authenticated' | 'unauthenticated';
+
 export type SeedState = {
+  authStatus: AuthStatusType;
   todayDate: string;
   selectedDate: string;
   cloudUserId: string | null;
@@ -397,6 +400,7 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
   }));
 
   return {
+    authStatus: 'checking',
     todayDate,
     selectedDate: todayDate,
     cloudUserId: null,

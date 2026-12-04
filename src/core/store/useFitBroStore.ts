@@ -7,6 +7,12 @@ import {
   hydratePresetsWithExercises,
 } from '@/features/workout/services/weeklySchedule';
 
+import {
+  extractProfileFromAuthUser,
+  isRealUserSession,
+  signOutAuth,
+} from '../auth/authService';
+import { getSupabaseClient } from '../auth/supabaseClient';
 import { bootstrapFromSupabase, type CloudSyncResult } from '../sync/supabaseSync';
 import { getLocalDateString } from '../utils/date';
 import { createCleanStarterState } from './seedData';
@@ -58,8 +64,73 @@ export const useFitBroStore = create<FitBroStore>()(
 
       const ctx = { set, get, runCloudSync };
 
+      const hydrateSignedInSession = async (skipIfAlreadyLoaded: boolean) => {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          set({ authStatus: 'unauthenticated' });
+          return;
+        }
+
+        const { data, error } = await supabase.auth.getSession();
+        if (error || !isRealUserSession(data.session)) {
+          if (data.session?.user?.is_anonymous) {
+            await supabase.auth.signOut().catch(() => {});
+          }
+          set({ authStatus: 'unauthenticated' });
+          return;
+        }
+
+        const user = data.session.user;
+        if (skipIfAlreadyLoaded && get().authStatus === 'authenticated' && get().cloudUserId === user.id) {
+          return;
+        }
+
+        const { displayName, email } = extractProfileFromAuthUser(user);
+        const prevUserId = get().cloudUserId;
+        if (prevUserId && prevUserId !== user.id) {
+          set(createCleanStarterState(getLocalDateString()));
+        }
+
+        set((state) => ({
+          authStatus: 'authenticated',
+          cloudUserId: user.id,
+          profile: {
+            ...state.profile,
+            displayName,
+            email,
+          },
+        }));
+
+        await get().bootstrapCloudSync();
+      };
+
       return {
         ...createCleanStarterState(),
+
+        initializeAuthSession: async () => {
+          try {
+            await hydrateSignedInSession(false);
+          } catch {
+            set({ authStatus: 'unauthenticated' });
+          }
+        },
+
+        completeAuthSignIn: async () => {
+          try {
+            await hydrateSignedInSession(true);
+          } catch {
+            set({ authStatus: 'unauthenticated' });
+          }
+        },
+
+        signOutAccount: async () => {
+          await signOutAuth();
+          const fresh = createCleanStarterState(getLocalDateString());
+          set({
+            ...fresh,
+            authStatus: 'unauthenticated',
+          });
+        },
 
         bootstrapCloudSync: async () => {
           const freshToday = getLocalDateString();

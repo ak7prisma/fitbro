@@ -29,6 +29,9 @@ export type CompletedWorkoutSetInput = {
 };
 
 export type FitBroActions = {
+  initializeAuthSession: () => Promise<void>;
+  completeAuthSignIn: () => Promise<void>;
+  signOutAccount: () => Promise<void>;
   bootstrapCloudSync: () => Promise<void>;
   setSelectedDate: (localDate: string) => void;
   toggleOfflineMode: () => void;

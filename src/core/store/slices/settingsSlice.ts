@@ -1,3 +1,4 @@
+import { updateAuthDisplayName } from '../../auth/authService';
 import { BackupPayloadSchema } from '../../schemas/domain';
 import { softDeleteAllCloudLogs, syncProfileTargetsToCloud } from '../../sync/supabaseSync';
 import { getLocalDateString } from '../../utils/date';
@@ -20,6 +21,9 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
       set((state) => ({
         profile: { ...state.profile, ...patch },
       }));
+      if (patch.displayName) {
+        void updateAuthDisplayName(patch.displayName);
+      }
       if (patch.weightUnit || patch.weekStartDay) {
         const { profile, targets } = get();
         runCloudSync(() => syncProfileTargetsToCloud(profile, targets));
@@ -92,8 +96,12 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
     },
 
     resetAllData: (syncCloud = true) => {
+      const prevAuthStatus = get().authStatus;
       const fresh = createCleanStarterState(getLocalDateString());
-      set(fresh);
+      set({
+        ...fresh,
+        authStatus: prevAuthStatus,
+      });
       if (syncCloud && !get().isOfflineSimulated) {
         runCloudSync(() => softDeleteAllCloudLogs());
       }

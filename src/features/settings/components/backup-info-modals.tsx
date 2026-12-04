@@ -155,9 +155,9 @@ export function LogoutConfirmModal({
     <ConfirmModal
       visible={visible}
       variant="destructive"
-      title="Reset sesi lokal?"
-      description="Pastikan Anda sudah melakukan Backup JSON sebelum mereset seluruh data lokal ke kondisi awal."
-      confirmLabel="Ya, Reset Data"
+      title="Keluar dari akun?"
+      description="Data log latihan, nutrisi, dan recovery Anda tetap tersimpan di cloud dan akan dimuat ulang saat masuk kembali."
+      confirmLabel="Ya, Log out"
       onCancel={onClose}
       onConfirm={onConfirm}
     />
