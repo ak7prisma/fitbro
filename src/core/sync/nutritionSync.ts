@@ -171,16 +171,19 @@ export async function syncHydrationToCloud(entry: HydrationRecord): Promise<Clou
       return { ok: false, status: 'error', error: 'Gagal membuat daily_logs di Supabase.' };
     }
 
-    const { error } = await ctx.supabase.from('hydration_logs').insert({
-      id: entry.id,
-      user_id: ctx.userId,
-      daily_log_id: dailyLogId,
-      local_date: entry.localDate,
-      amount_ml: entry.amountMl,
-      beverage_type: entry.beverageType,
-      logged_at: entry.loggedAt,
-      updated_at: nowIso,
-    });
+    const { error } = await ctx.supabase.from('hydration_logs').upsert(
+      {
+        id: entry.id,
+        user_id: ctx.userId,
+        daily_log_id: dailyLogId,
+        local_date: entry.localDate,
+        amount_ml: entry.amountMl,
+        beverage_type: entry.beverageType,
+        logged_at: entry.loggedAt,
+        updated_at: nowIso,
+      },
+      { onConflict: 'id' }
+    );
     if (error) return { ok: false, status: 'error', error: error.message };
     await markRemoteEvaluationsStale(entry.localDate);
     return { ok: true };

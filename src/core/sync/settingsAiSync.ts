@@ -70,13 +70,14 @@ export async function syncChatMessageToCloud(
         .maybeSingle();
       activeSessId = (existingSess?.id as string | undefined) ?? generateUuid();
       if (!existingSess?.id) {
-        await ctx.supabase.from('ai_chat_sessions').insert({
+        const { error: sessErr } = await ctx.supabase.from('ai_chat_sessions').insert({
           id: activeSessId,
           user_id: ctx.userId,
           title: 'FitBro Assistant',
           default_context_window: '7d',
           updated_at: nowIso,
         });
+        if (sessErr) return { ok: false, status: 'error', error: sessErr.message };
       }
     }
 

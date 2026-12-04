@@ -12,7 +12,8 @@ import type { BootstrapPayload } from './syncContext';
 /** Seed initial profile, default equipment, 32 exercises, and posture routines for new users. */
 export async function seedStarterCloudUser(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  authProfile?: { displayName: string; email: string }
 ): Promise<BootstrapPayload> {
   const nowIso = new Date().toISOString();
   const profileId = generateUuid();
@@ -41,13 +42,16 @@ export async function seedStarterCloudUser(
     'Machine',
     'Bodyweight',
   ];
-  await supabase.from('gym_locations').insert({
+  const { error: locErr } = await supabase.from('gym_locations').insert({
     id: defaultLocId,
     user_id: userId,
     name: 'Gym Fitness Center',
     available_equipment_json: JSON.stringify(defaultEquip.map(toDbEquipment)),
     updated_at: nowIso,
   });
+  if (locErr) {
+    return { ok: false, status: 'error', error: locErr.message };
+  }
 
   const exerciseRows = STANDARD_EXERCISES_32.map((ex) => ({
     id: generateUuid(),
@@ -59,7 +63,10 @@ export async function seedStarterCloudUser(
     is_custom: false,
     updated_at: nowIso,
   }));
-  await supabase.from('exercises').insert(exerciseRows);
+  const { error: exErr } = await supabase.from('exercises').insert(exerciseRows);
+  if (exErr) {
+    return { ok: false, status: 'error', error: exErr.message };
+  }
 
   const routineRows = STANDARD_POSTURE_ROUTINES.map((r, idx) => ({
     id: generateUuid(),
@@ -72,16 +79,22 @@ export async function seedStarterCloudUser(
     is_active: true,
     updated_at: nowIso,
   }));
-  await supabase.from('posture_routines').insert(routineRows);
+  const { error: routineErr } = await supabase.from('posture_routines').insert(routineRows);
+  if (routineErr) {
+    return { ok: false, status: 'error', error: routineErr.message };
+  }
 
   const chatSessionId = generateUuid();
-  await supabase.from('ai_chat_sessions').insert({
+  const { error: chatErr } = await supabase.from('ai_chat_sessions').insert({
     id: chatSessionId,
     user_id: userId,
     title: 'FitBro Assistant',
     default_context_window: '7d',
     updated_at: nowIso,
   });
+  if (chatErr) {
+    return { ok: false, status: 'error', error: chatErr.message };
+  }
 
   return {
     ok: true,
@@ -93,8 +106,8 @@ export async function seedStarterCloudUser(
       lastSyncedAt: nowIso,
       profile: {
         profileRowId: profileId,
-        displayName: 'Nama Pengguna',
-        email: 'nama@email.com',
+        displayName: authProfile?.displayName ?? 'Nama Pengguna',
+        email: authProfile?.email ?? 'nama@email.com',
         weightUnit: 'kg',
         weekStartDay: 'Senin',
       },

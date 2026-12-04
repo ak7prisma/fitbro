@@ -7,7 +7,6 @@ import {
   syncExerciseToCloud,
   syncGymLocationToCloud,
   syncWorkoutScheduleToCloud,
-  type CloudSyncResult,
 } from '../../sync/supabaseSync';
 import { getMondayToSundayRange } from '../../utils/date';
 import { generateUuid } from '../../utils/uuid';
@@ -81,11 +80,11 @@ function syncChangedSchedules(
 ) {
   if (changed.length === 0) return;
   runCloudSync(async () => {
-    let lastRes: CloudSyncResult = { ok: true };
     for (const sch of changed) {
-      lastRes = await syncWorkoutScheduleToCloud(sch);
+      const res = await syncWorkoutScheduleToCloud(sch);
+      if (!res.ok) return res;
     }
-    return lastRes;
+    return { ok: true };
   });
 }
 

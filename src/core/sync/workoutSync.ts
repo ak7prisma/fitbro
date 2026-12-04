@@ -74,8 +74,29 @@ export async function syncWorkoutScheduleToCloud(
     );
     if (error) return { ok: false, status: 'error', error: error.message };
 
+    const activeIds = sch.exercises.map((ex) => ex.id);
+    const { data: existingExRows, error: existingErr } = await ctx.supabase
+      .from('workout_schedule_exercises')
+      .select('id')
+      .eq('schedule_id', sch.id)
+      .eq('user_id', ctx.userId)
+      .is('deleted_at', null);
+    if (existingErr) return { ok: false, status: 'error', error: existingErr.message };
+
+    const staleIds = (existingExRows ?? [])
+      .map((row) => row.id as string)
+      .filter((id) => !activeIds.includes(id));
+
+    if (staleIds.length > 0) {
+      const { error: delErr } = await ctx.supabase
+        .from('workout_schedule_exercises')
+        .update({ deleted_at: nowIso, updated_at: nowIso })
+        .in('id', staleIds);
+      if (delErr) return { ok: false, status: 'error', error: delErr.message };
+    }
+
     if (sch.exercises.length > 0) {
-      await ctx.supabase.from('workout_schedule_exercises').upsert(
+      const { error: exErr } = await ctx.supabase.from('workout_schedule_exercises').upsert(
         sch.exercises.map((ex, idx) => ({
           id: ex.id,
           user_id: ctx.userId,
@@ -86,10 +107,12 @@ export async function syncWorkoutScheduleToCloud(
           target_rep_min: ex.repMin,
           target_rep_max: ex.repMax,
           target_rpe: ex.targetRpe,
+          deleted_at: null,
           updated_at: nowIso,
         })),
         { onConflict: 'id' }
       );
+      if (exErr) return { ok: false, status: 'error', error: exErr.message };
     }
     return { ok: true };
   });
@@ -111,23 +134,26 @@ export async function syncCompletedWorkoutToCloud(
     }
 
     const sessionId = generateUuid();
-    const { error: sessErr } = await ctx.supabase.from('workout_sessions').insert({
-      id: sessionId,
-      user_id: ctx.userId,
-      daily_log_id: dailyLogId,
-      schedule_id: schedule?.id ?? null,
-      location_id: schedule?.locationId ?? null,
-      local_date: localDate,
-      split_name: schedule?.splitName ?? 'Latihan Bebas',
-      started_at: nowIso,
-      ended_at: nowIso,
-      is_draft: false,
-      updated_at: nowIso,
-    });
+    const { error: sessErr } = await ctx.supabase.from('workout_sessions').upsert(
+      {
+        id: sessionId,
+        user_id: ctx.userId,
+        daily_log_id: dailyLogId,
+        schedule_id: schedule?.id ?? null,
+        location_id: schedule?.locationId ?? null,
+        local_date: localDate,
+        split_name: schedule?.splitName ?? 'Latihan Bebas',
+        started_at: nowIso,
+        ended_at: nowIso,
+        is_draft: false,
+        updated_at: nowIso,
+      },
+      { onConflict: 'id' }
+    );
     if (sessErr) return { ok: false, status: 'error', error: sessErr.message };
 
     if (sets.length > 0) {
-      const { error: setsErr } = await ctx.supabase.from('workout_sets').insert(
+      const { error: setsErr } = await ctx.supabase.from('workout_sets').upsert(
         sets.map((s) => ({
           id: s.id,
           user_id: ctx.userId,
@@ -140,13 +166,15 @@ export async function syncCompletedWorkoutToCloud(
           rpe: s.rpe,
           logged_at: s.loggedAt,
           updated_at: nowIso,
-        }))
+        })),
+        { onConflict: 'id' }
       );
       if (setsErr) return { ok: false, status: 'error', error: setsErr.message };
     }
 
     if (schedule) {
-      await syncWorkoutScheduleToCloud({ ...schedule, status: 'completed' });
+      const schRes = await syncWorkoutScheduleToCloud({ ...schedule, status: 'completed' });
+      if (!schRes.ok) return schRes;
     }
     await markRemoteEvaluationsStale(localDate);
     return { ok: true };
