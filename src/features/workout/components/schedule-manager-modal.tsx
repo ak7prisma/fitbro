@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
+import { StatusBanner } from '@/components/ui/status-banner';
 import type {
   ExerciseRecord,
   ScheduleExerciseTarget,
@@ -159,7 +160,7 @@ export function ScheduleManagerModal({
       <SegmentedControl
         options={[
           { value: 'edit-schedule', label: 'Edit jadwal' },
-          { value: 'edit-presets', label: 'Edit preset / paket' },
+          { value: 'edit-presets', label: 'Edit paket' },
         ]}
         value={tab}
         onChange={(value) => {
@@ -333,10 +334,7 @@ export function ScheduleManagerModal({
 
           {feedback ? <Text className="mt-2 text-xs text-red-400">{feedback}</Text> : null}
           {savedNotice ? (
-            <View className="mt-3 flex-row items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/15 px-3 py-2">
-              <Check size={14} color={Tone.primaryLight} strokeWidth={2.5} />
-              <Text className="flex-1 text-xs font-medium text-primary-light">{savedNotice}</Text>
-            </View>
+            <StatusBanner variant="success" icon={Check} message={savedNotice} className="mt-3" />
           ) : null}
 
           <View className="pb-2 pt-4">

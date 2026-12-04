@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
+import { StatusBanner } from '@/components/ui/status-banner';
 import type {
   ExerciseRecord,
   ScheduleExerciseTarget,
@@ -237,10 +238,7 @@ export function SchedulePresetsTab({
 
       {feedback ? <Text className="mt-2 text-xs text-red-400">{feedback}</Text> : null}
       {savedNotice ? (
-        <View className="mt-2.5 flex-row items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/15 px-3 py-2">
-          <Check size={14} color={Tone.primaryLight} strokeWidth={2.5} />
-          <Text className="text-xs font-medium text-primary-light">{savedNotice}</Text>
-        </View>
+        <StatusBanner variant="success" icon={Check} message={savedNotice} className="mt-2.5" />
       ) : null}
 
         <View className="pb-2 pt-4">
