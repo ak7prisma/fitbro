@@ -4,7 +4,6 @@ import {
   CalendarClock,
   CircleCheck,
   Lock,
-  MessageSquareText,
   RefreshCw,
   WifiOff,
 } from 'lucide-react-native';
@@ -12,6 +11,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StatusBanner } from '@/components/ui/status-banner';
 import type { SyncStatusType } from '@/core/store/seedData';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import {
@@ -22,6 +22,7 @@ import {
   parseLocalDate,
 } from '@/core/utils/date';
 import { AiChatModal } from '@/features/ai/components/ai-chat-modal';
+import { DraggableAiFab } from '@/features/ai/components/draggable-ai-fab';
 import { AnalyticsSection } from '@/features/home/components/analytics-section';
 import { BodyMetricsModal } from '@/features/home/components/body-metrics-modal';
 import { NutritionCard } from '@/features/home/components/nutrition-card';
@@ -191,15 +192,13 @@ export default function TodayScreen() {
         </View>
 
         {syncError ? (
-          <View className="mt-2.5 flex-row items-center justify-between gap-2 rounded-xl border border-red-500/35 bg-destructive/20 px-3 py-2">
-            <Text className="flex-1 text-2xs text-red-300">{syncError}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void bootstrapCloudSync()}
-              className="px-2 py-1">
-              <Text className="text-2xs font-semibold text-primary-light">Coba lagi</Text>
-            </Pressable>
-          </View>
+          <StatusBanner
+            variant="error"
+            message={syncError}
+            actionLabel="Coba lagi"
+            onAction={() => void bootstrapCloudSync()}
+            className="mt-2.5"
+          />
         ) : null}
 
         {isReadOnly ? (
@@ -233,23 +232,7 @@ export default function TodayScreen() {
         />
       </ScrollView>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Buka FitBro AI"
-        onPress={() => setIsAiChatOpen(true)}
-        style={{
-          bottom: insets.bottom + 92,
-          right: 20,
-          backgroundColor: Tone.primaryStrong,
-          shadowColor: Tone.primaryStrong,
-          shadowOpacity: 0.45,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 12,
-        }}
-        className="absolute h-14 w-14 items-center justify-center rounded-full active:opacity-80">
-        <MessageSquareText size={22} color={Tone.white} strokeWidth={2} />
-      </Pressable>
+      <DraggableAiFab onPress={() => setIsAiChatOpen(true)} />
 
       <BodyMetricsModal
         visible={isBodyModalOpen}

@@ -1,13 +1,15 @@
+import { Bot } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 
 import type { AiChatMessageRecord } from '@/core/store/seedData';
+import { Tone } from '@/theme/tokens';
 
 import { AiProposalCard } from './ai-proposal-card';
 
 export function AssistantAvatar() {
   return (
     <View className="h-7 w-7 items-center justify-center rounded-full bg-primary/20">
-      <Text className="text-xs font-bold text-primary-light">F</Text>
+      <Bot size={15} color={Tone.primaryLight} strokeWidth={2} />
     </View>
   );
 }
@@ -50,23 +52,6 @@ export function AiChatMessageItem({
         <View className="rounded-2xl rounded-tl-md border border-border bg-card px-3.5 py-2.5">
           <Text className="text-sm leading-5 text-foreground">{message.text}</Text>
         </View>
-
-        {message.refs && message.refs.length > 0 ? (
-          <View className="mt-2">
-            <Text className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Data dirujuk
-            </Text>
-            <View className="mt-1.5 flex-row flex-wrap gap-1.5">
-              {message.refs.map((ref) => (
-                <View
-                  key={ref}
-                  className="rounded-full border border-border bg-card px-2.5 py-1">
-                  <Text className="text-2xs text-muted-foreground">{ref}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
 
         {message.proposal ? (
           <AiProposalCard

@@ -1,4 +1,4 @@
-import { ChevronLeft, Send, Sparkles, X } from 'lucide-react-native';
+import { Bot, ChevronLeft, Send, X } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StatusBanner } from '@/components/ui/status-banner';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
@@ -93,11 +94,10 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
                 className="h-11 w-11 items-center justify-center rounded-full active:bg-white/5">
                 <ChevronLeft size={22} color={Tone.foreground} strokeWidth={2} />
               </Pressable>
-            ) : (
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
-                <Sparkles size={16} color={Tone.primaryLight} strokeWidth={2} />
-              </View>
-            )}
+            ) : null}
+            <View className="h-8 w-8 items-center justify-center rounded-full bg-primary/15">
+              <Bot size={17} color={Tone.primaryLight} strokeWidth={2} />
+            </View>
             <Text className="text-lg font-semibold text-foreground">FitBro AI</Text>
           </View>
 
@@ -145,12 +145,13 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
         ) : null}
 
         {aiError ? (
-          <View className="mt-3 flex-row items-center justify-between gap-2 rounded-xl border border-red-500/35 bg-destructive/20 px-3 py-2.5">
-            <Text className="flex-1 text-xs text-red-300">{aiError}</Text>
-            <Pressable accessibilityRole="button" onPress={clearAiError} className="px-2 py-1">
-              <Text className="text-xs font-semibold text-primary-light">Tutup</Text>
-            </Pressable>
-          </View>
+          <StatusBanner
+            variant="error"
+            message={aiError}
+            actionLabel="Tutup"
+            onAction={clearAiError}
+            className="mt-3"
+          />
         ) : null}
       </ScrollView>
 
