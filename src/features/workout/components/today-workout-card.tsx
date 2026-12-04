@@ -1,11 +1,21 @@
-import { CalendarClock, CheckCircle2, Dumbbell, Moon, RotateCcw } from 'lucide-react-native';
-import { Fragment } from 'react';
+import {
+  Ban,
+  CalendarClock,
+  CheckCircle2,
+  Dumbbell,
+  Lock,
+  Moon,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react-native';
+import { Fragment, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Separator } from '@/components/ui/separator';
-import { formatDecimal } from '@/core/utils/format';
+import { formatDecimal, formatThousands, formatWeight } from '@/core/utils/format';
 import { Tone } from '@/theme/tokens';
 
 import type { WorkoutDayPlan } from '../workout.sample';
@@ -25,7 +35,7 @@ function getEyebrowLabel(day: WorkoutDayPlan): string {
   const prefix = day.isToday ? 'HARI INI' : `${day.dayShort.toUpperCase()} ${day.dayNumber}`;
   switch (day.status) {
     case 'completed':
-      return `${prefix} · SELESAI`;
+      return `${prefix} · HASIL LATIHAN`;
     case 'skipped':
       return `${prefix} · DILEWATI`;
     case 'missed':
@@ -53,7 +63,9 @@ export function TodayWorkoutCard({
   onRescheduleNextDay,
   onOpenScheduleManager,
 }: TodayWorkoutCardProps) {
+  const [pendingAction, setPendingAction] = useState<'skip' | 'reschedule' | null>(null);
   const eyebrow = getEyebrowLabel(day);
+  const canStartToday = Boolean(day.isToday);
 
   if (day.dayType === 'rest') {
     return (
@@ -75,10 +87,156 @@ export function TodayWorkoutCard({
         <Button
           variant="outline"
           size="default"
-          label="Ubah jadwal hari ini"
+          label="Ubah jadwal"
           className="mt-4 rounded-xl"
           onPress={onOpenScheduleManager}
         />
+      </Card>
+    );
+  }
+
+  if (day.status === 'completed') {
+    const summary = day.resultSummary;
+    const results = summary?.exerciseResults ?? [];
+
+    return (
+      <Card className="mt-4 border-workout/35 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-workout">
+            {eyebrow}
+          </Text>
+          <View className="flex-row items-center gap-1 rounded-full bg-workout/15 px-2.5 py-1">
+            <CheckCircle2 size={13} color={Tone.workout} strokeWidth={2.2} />
+            <Text className="text-2xs font-semibold text-workout">Selesai</Text>
+          </View>
+        </View>
+
+        <Text className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          {day.splitName || 'Sesi Latihan'}
+        </Text>
+
+        <View className="mt-3 flex-row gap-2">
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">
+              Set selesai
+            </Text>
+            <Text className="mt-0.5 text-base font-bold text-foreground">
+              {summary?.totalWorkingSets ?? 0} set
+            </Text>
+          </View>
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">
+              Total volume
+            </Text>
+            <Text className="mt-0.5 text-base font-bold text-foreground">
+              {formatThousands(summary?.totalTonnageKg ?? 0)} kg
+            </Text>
+          </View>
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">
+              Gerakan
+            </Text>
+            <Text className="mt-0.5 text-base font-bold text-foreground">
+              {results.length}
+            </Text>
+          </View>
+        </View>
+
+        {results.length === 0 ? (
+          <Text className="mt-3 text-xs text-muted-foreground">
+            Sesi ditandai selesai tanpa set tercatat.
+          </Text>
+        ) : (
+          <View className="mt-4">
+            {results.map((item, idx) => (
+              <Fragment key={item.exerciseId}>
+                {idx > 0 ? <Separator className="my-2.5 bg-border/80" /> : null}
+                <View className="flex-row items-center justify-between gap-3">
+                  <View className="flex-1">
+                    <Text className="text-sm font-semibold text-foreground">
+                      {item.exerciseName}
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-muted-foreground">
+                      {item.workingSets} set kerja
+                      {item.warmupSets > 0 ? ` · ${item.warmupSets} warmup` : ''}
+                      {item.tonnageKg > 0 ? ` · Vol ${formatThousands(item.tonnageKg)} kg` : ''}
+                    </Text>
+                  </View>
+                  <Text className="text-xs font-semibold text-workout">
+                    {item.bestWeightKg !== null && item.bestReps !== null
+                      ? `${formatWeight(item.bestWeightKg)} kg × ${item.bestReps}`
+                      : item.bestReps !== null
+                        ? `${item.bestReps} reps`
+                        : 'Tercatat'}
+                    {item.bestRpe !== null ? ` · RPE ${formatRpe(item.bestRpe)}` : ''}
+                  </Text>
+                </View>
+              </Fragment>
+            ))}
+          </View>
+        )}
+      </Card>
+    );
+  }
+
+  if (day.status === 'missed') {
+    return (
+      <Card className="mt-4 border-red-500/35 p-4">
+        <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-red-400">
+          {eyebrow}
+        </Text>
+        <View className="mt-2.5 flex-row items-center gap-3">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-destructive/20">
+            <XCircle size={20} color={Tone.dangerBright} strokeWidth={2} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-foreground">
+              {day.splitName || 'Latihan'} tidak dijalankan
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              Hasil hari ini: 0 set tercatat (bolos latihan).
+            </Text>
+          </View>
+        </View>
+      </Card>
+    );
+  }
+
+  if (day.status === 'skipped' || day.status === 'rescheduled') {
+    const isRescheduled = day.status === 'rescheduled';
+    return (
+      <Card className="mt-4 border-border p-4">
+        <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-muted-foreground">
+          {eyebrow}
+        </Text>
+        <View className="mt-2.5 flex-row items-center gap-3">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-secondary">
+            {isRescheduled ? (
+              <CalendarClock size={19} color={Tone.primaryLight} strokeWidth={2} />
+            ) : (
+              <Ban size={19} color={Tone.mutedForeground} strokeWidth={2} />
+            )}
+          </View>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-foreground">
+              {day.splitName || 'Sesi Latihan'}
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              {isRescheduled
+                ? `Dijadwal ulang ke ${rescheduledToDate ?? 'hari berikutnya'} (0 set di hari ini).`
+                : 'Sesi ditandai dilewati (0 set tercatat).'}
+            </Text>
+          </View>
+        </View>
+
+        <Button
+          variant="secondary"
+          size="default"
+          className="mt-4 rounded-xl"
+          onPress={() => onRestoreWorkout(day.id)}>
+          <RotateCcw size={15} color={Tone.foreground} strokeWidth={2} />
+          <Text className="text-sm font-semibold text-foreground">Pulihkan jadwal</Text>
+        </Button>
       </Card>
     );
   }
@@ -148,68 +306,76 @@ export function TodayWorkoutCard({
         </View>
       )}
 
-      {day.status === 'completed' ? (
-        <View className="mt-5 flex-row items-center gap-3">
-          <View className="min-h-[48px] flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-workout/30 bg-workout/10 px-4">
-            <CheckCircle2 size={18} color={Tone.workout} strokeWidth={2} />
-            <Text className="text-sm font-semibold text-workout">Sesi selesai dicatat</Text>
+      <View className="mt-5 gap-2.5">
+        {!canStartToday ? (
+          <View className="flex-row items-center gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2.5">
+            <Lock size={14} color={Tone.mutedForeground} strokeWidth={2} />
+            <Text className="flex-1 text-xs text-muted-foreground">
+              Latihan baru bisa dimulai pada harinya ({day.dayShort} {day.dayNumber}).
+            </Text>
           </View>
+        ) : null}
+        <View className="flex-row gap-3">
+          <Button
+            variant={canStartToday ? 'default' : 'secondary'}
+            size="lg"
+            disabled={!canStartToday}
+            className="flex-1 rounded-xl"
+            onPress={() => {
+              if (canStartToday) {
+                onStartWorkout(day);
+              }
+            }}>
+            {!canStartToday ? <Lock size={15} color={Tone.mutedForeground} strokeWidth={2} /> : null}
+            <Text
+              className={
+                canStartToday
+                  ? 'text-base font-semibold text-primary-foreground'
+                  : 'text-base font-semibold text-muted-foreground'
+              }>
+              {canStartToday ? 'Mulai Latihan' : 'Belum Harinya'}
+            </Text>
+          </Button>
           <Button
             variant="outline"
             size="lg"
-            label="Ulangi"
-            className="rounded-xl px-4"
-            onPress={() => onStartWorkout(day)}
+            label="Lewati"
+            className="rounded-xl bg-background/40 px-5"
+            onPress={() => setPendingAction('skip')}
           />
         </View>
-      ) : day.status === 'skipped' || day.status === 'rescheduled' ? (
-        <View className="mt-5 flex-row items-center gap-3">
-          <View className="min-h-[48px] flex-1 justify-center rounded-xl border border-border bg-secondary/40 px-4">
-            <Text className="text-xs font-medium text-muted-foreground">
-              {day.status === 'rescheduled'
-                ? `Dipindah ke ${rescheduledToDate ?? 'hari berikutnya'}.`
-                : 'Sesi ini ditandai dilewati.'}
-            </Text>
-          </View>
-          <Button
-            variant="secondary"
-            size="lg"
-            className="rounded-xl px-4"
-            onPress={() => onRestoreWorkout(day.id)}>
-            <RotateCcw size={15} color={Tone.foreground} strokeWidth={2} />
-            <Text className="text-sm font-semibold text-foreground">Pulihkan</Text>
-          </Button>
-        </View>
-      ) : (
-        <View className="mt-5 gap-2.5">
-          <View className="flex-row gap-3">
-            <Button
-              size="lg"
-              label="Mulai Latihan"
-              className="flex-1 rounded-xl"
-              textClassName="text-base font-semibold"
-              onPress={() => onStartWorkout(day)}
-            />
-            <Button
-              variant="outline"
-              size="lg"
-              label="Lewati"
-              className="rounded-xl bg-background/40 px-5"
-              onPress={() => onSkipWorkout(day.id)}
-            />
-          </View>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="rounded-xl"
-            onPress={() => onRescheduleNextDay(day.id)}>
-            <CalendarClock size={14} color={Tone.primaryLight} strokeWidth={2} />
-            <Text className="text-xs font-semibold text-primary-light">
-              Pindahkan ke besok (Reschedule)
-            </Text>
-          </Button>
-        </View>
-      )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="rounded-xl"
+          onPress={() => setPendingAction('reschedule')}>
+          <CalendarClock size={14} color={Tone.primaryLight} strokeWidth={2} />
+          <Text className="text-xs font-semibold text-primary-light">
+            Pindahkan ke besok (Reschedule)
+          </Text>
+        </Button>
+      </View>
+
+      <ConfirmModal
+        visible={pendingAction !== null}
+        variant={pendingAction === 'skip' ? 'destructive' : 'default'}
+        title={pendingAction === 'skip' ? 'Lewati latihan hari ini?' : 'Pindahkan jadwal ke besok?'}
+        description={
+          pendingAction === 'skip'
+            ? `Sesi ${day.splitName || 'Latihan'} hari ini akan ditandai sebagai dilewati / bolos.`
+            : `Sesi ${day.splitName || 'Latihan'} akan dipindahkan ke besok.`
+        }
+        confirmLabel={pendingAction === 'skip' ? 'Ya, Lewati' : 'Ya, Pindahkan'}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          if (pendingAction === 'skip') {
+            onSkipWorkout(day.id);
+          } else {
+            onRescheduleNextDay(day.id);
+          }
+          setPendingAction(null);
+        }}
+      />
     </Card>
   );
 }

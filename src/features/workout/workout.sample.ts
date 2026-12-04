@@ -17,6 +17,24 @@ export type WorkoutExerciseTarget = {
   lastReps: number | null;
 };
 
+export type WorkoutExerciseResult = {
+  exerciseId: string;
+  exerciseName: string;
+  workingSets: number;
+  warmupSets: number;
+  bestWeightKg: number | null;
+  bestReps: number | null;
+  bestRpe: number | null;
+  tonnageKg: number;
+};
+
+export type WorkoutDayResultSummary = {
+  totalWorkingSets: number;
+  totalWarmupSets: number;
+  totalTonnageKg: number;
+  exerciseResults: WorkoutExerciseResult[];
+};
+
 export type WorkoutDayPlan = {
   id: string;
   dayShort: string;
@@ -27,6 +45,7 @@ export type WorkoutDayPlan = {
   status: DayStatus;
   muscleGroups: string[];
   exercises: WorkoutExerciseTarget[];
+  resultSummary?: WorkoutDayResultSummary;
 };
 
 export type WorkoutPrItem = {

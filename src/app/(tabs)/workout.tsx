@@ -22,6 +22,7 @@ import {
   buildLastRefLabelMap,
   buildWeekDayPlans,
   buildWorkoutOverloadHints,
+  canStartWorkoutOnDate,
 } from '@/features/workout/services/workoutPlanStats';
 import type { WorkoutPrItem } from '@/features/workout/workout.sample';
 import { Tone } from '@/theme/tokens';
@@ -82,8 +83,9 @@ export default function WorkoutScreen() {
         workoutSchedules,
         weeklyTemplate,
         lastPerformanceByExercise,
+        workoutSets,
       }),
-    [lastPerformanceByExercise, todayDate, weekDates, weeklyTemplate, workoutSchedules]
+    [lastPerformanceByExercise, todayDate, weekDates, weeklyTemplate, workoutSchedules, workoutSets]
   );
   const selectedDayPlan = useMemo(
     () => weekDayPlans.find((d) => d.id === activeDayId) ?? weekDayPlans[weekDayPlans.length - 1],
@@ -154,6 +156,9 @@ export default function WorkoutScreen() {
               rescheduledToDate={selectedSchedule?.rescheduledToDate}
               overloadHints={overloadHints}
               onStartWorkout={() => {
+                if (!canStartWorkoutOnDate(selectedDayPlan.id, todayDate)) {
+                  return;
+                }
                 if (selectedSchedule) {
                   setActiveSessionSchedule(selectedSchedule);
                 } else {

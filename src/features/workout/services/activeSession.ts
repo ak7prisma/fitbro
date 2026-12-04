@@ -27,6 +27,7 @@ export type ActiveExerciseGroup = {
   lastRefLabel: string;
   sets: ActiveSetDraft[];
   awaitingNextUnlock: boolean;
+  isCollapsed: boolean;
 };
 
 export type CompletedFlatSet = {
@@ -86,6 +87,7 @@ export function buildInitialSessionGroups(
     targetRpe: ex.targetRpe,
     lastRefLabel: lastRefByExercise[ex.exerciseId] ?? 'Belum ada sesi lalu',
     awaitingNextUnlock: false,
+    isCollapsed: false,
     sets: [
       {
         id: `${ex.exerciseId}-s1`,
@@ -110,6 +112,25 @@ export function countCompletedAllSets(group: ActiveExerciseGroup): number {
 
 export function isExerciseCompleted(group: ActiveExerciseGroup): boolean {
   return countCompletedWorkingSets(group) >= group.targetSets;
+}
+
+/** Keeps unfinished or in-progress exercises at top, pushing completed exercises to the bottom. */
+export function sortGroupsActiveFirst(
+  groups: ActiveExerciseGroup[]
+): ActiveExerciseGroup[] {
+  const pending: ActiveExerciseGroup[] = [];
+  const completed: ActiveExerciseGroup[] = [];
+
+  for (const g of groups) {
+    const hasOpenSet = g.sets.some((s) => s.status !== 'completed');
+    if (isExerciseCompleted(g) && !hasOpenSet) {
+      completed.push(g);
+    } else {
+      pending.push(g);
+    }
+  }
+
+  return [...pending, ...completed];
 }
 
 export function createNextSetDraft(group: ActiveExerciseGroup): ActiveSetDraft {

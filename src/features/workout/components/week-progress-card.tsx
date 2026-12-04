@@ -14,31 +14,11 @@ type WeekProgressCardProps = {
 };
 
 export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgressCardProps) {
-  const workoutDays = days.filter((day) => day.dayType === 'workout' && day.splitName.length > 0);
-  const completedCount = workoutDays.filter((day) => day.status === 'completed').length;
-  const missedCount = workoutDays.filter((day) => day.status === 'missed').length;
-  const totalSessions = workoutDays.length;
   const todayIndex = days.findIndex((day) => day.isToday);
 
   return (
     <Card className="mt-4 p-4">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-base font-semibold text-foreground">Minggu ini</Text>
-        <View className="flex-row items-center gap-1.5">
-          {missedCount > 0 ? (
-            <View className="rounded-full bg-destructive/20 px-2.5 py-1">
-              <Text className="text-2xs font-semibold text-red-400">
-                {missedCount} bolos
-              </Text>
-            </View>
-          ) : null}
-          <View className="rounded-full bg-secondary px-3 py-1">
-            <Text className="text-xs font-semibold text-foreground">
-              {completedCount} / {totalSessions} sesi
-            </Text>
-          </View>
-        </View>
-      </View>
+      <Text className="text-base font-semibold text-foreground">Minggu ini</Text>
 
       <View className="mt-4 flex-row items-start justify-between">
         {days.map((day, index) => {

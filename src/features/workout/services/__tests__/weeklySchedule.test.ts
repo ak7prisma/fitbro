@@ -1,5 +1,10 @@
 /// <reference types="jest" />
-import type { WeekdayKey, WeeklyScheduleSlot, WorkoutScheduleRecord } from '@/core/store/seedData';
+import type {
+  WeekdayKey,
+  WeeklyScheduleSlot,
+  WorkoutScheduleRecord,
+  WorkoutSetRecord,
+} from '@/core/store/seedData';
 import { getMondayToSundayRange } from '@/core/utils/date';
 
 import {
@@ -8,7 +13,11 @@ import {
   getWeekdayLabel,
   resolveScheduleForDate,
 } from '../weeklySchedule';
-import { buildWeekDayPlans } from '../workoutPlanStats';
+import {
+  buildDayResultSummary,
+  buildWeekDayPlans,
+  canStartWorkoutOnDate,
+} from '../workoutPlanStats';
 
 describe('Weekly repeating schedule helpers', () => {
   it('resolves Indonesian weekday keys and labels correctly', () => {
@@ -142,5 +151,50 @@ describe('Weekly repeating schedule helpers', () => {
     expect(plans[1].status).toBe('missed'); // Tuesday uncompleted past workout -> bolos
     expect(plans[4].isToday).toBe(true); // Friday is today
     expect(plans[4].status).toBe('planned'); // Friday is today, still planned
+  });
+
+  it('builds actual exercise result summary for completed days', () => {
+    const sets: WorkoutSetRecord[] = [
+      {
+        id: 's1',
+        localDate: '2026-11-30',
+        exerciseId: 'ex-1',
+        exerciseName: 'Incline Dumbbell Press',
+        muscleGroup: 'Upper chest',
+        setNumber: 1,
+        setType: 'working',
+        weightKg: 24,
+        reps: 10,
+        rpe: 8,
+        loggedAt: '2026-11-30T10:00:00Z',
+        deletedAt: null,
+      },
+      {
+        id: 's2',
+        localDate: '2026-11-30',
+        exerciseId: 'ex-1',
+        exerciseName: 'Incline Dumbbell Press',
+        muscleGroup: 'Upper chest',
+        setNumber: 2,
+        setType: 'working',
+        weightKg: 26,
+        reps: 8,
+        rpe: 8.5,
+        loggedAt: '2026-11-30T10:05:00Z',
+        deletedAt: null,
+      },
+    ];
+
+    const summary = buildDayResultSummary('2026-11-30', sets);
+    expect(summary.totalWorkingSets).toBe(2);
+    expect(summary.totalTonnageKg).toBe(24 * 10 + 26 * 8);
+    expect(summary.exerciseResults[0].bestWeightKg).toBe(26);
+    expect(summary.exerciseResults[0].bestReps).toBe(8);
+  });
+
+  it('only allows starting a workout on todayDate, blocking future and past dates', () => {
+    expect(canStartWorkoutOnDate('2026-12-04', '2026-12-04')).toBe(true);
+    expect(canStartWorkoutOnDate('2026-12-05', '2026-12-04')).toBe(false);
+    expect(canStartWorkoutOnDate('2026-12-03', '2026-12-04')).toBe(false);
   });
 });

@@ -11,7 +11,13 @@ import type {
 import { getShortDayName, parseLocalDate } from '@/core/utils/date';
 import { formatWeight } from '@/core/utils/format';
 
-import type { ExerciseLibraryItem, WorkoutDayPlan, WorkoutPrItem } from '../workout.sample';
+import type {
+  ExerciseLibraryItem,
+  WorkoutDayPlan,
+  WorkoutDayResultSummary,
+  WorkoutExerciseResult,
+  WorkoutPrItem,
+} from '../workout.sample';
 import { resolveScheduleForDate } from './weeklySchedule';
 
 export type LastPerformanceMap = Record<string, { weightKg: number | null; reps: number | null }>;
@@ -38,15 +44,83 @@ export function buildLastRefLabelMap(perfMap: LastPerformanceMap): Record<string
   return out;
 }
 
+export function buildDayResultSummary(
+  localDate: string,
+  workoutSets: WorkoutSetRecord[]
+): WorkoutDayResultSummary {
+  const daySets = workoutSets.filter((s) => s.deletedAt === null && s.localDate === localDate);
+  const byEx = new Map<string, WorkoutExerciseResult>();
+  let totalWorkingSets = 0;
+  let totalWarmupSets = 0;
+  let totalTonnageKg = 0;
+
+  for (const s of daySets) {
+    const existing = byEx.get(s.exerciseId) ?? {
+      exerciseId: s.exerciseId,
+      exerciseName: s.exerciseName,
+      workingSets: 0,
+      warmupSets: 0,
+      bestWeightKg: null,
+      bestReps: null,
+      bestRpe: null,
+      tonnageKg: 0,
+    };
+
+    if (s.setType === 'warmup') {
+      totalWarmupSets += 1;
+      existing.warmupSets += 1;
+    } else {
+      totalWorkingSets += 1;
+      existing.workingSets += 1;
+      const w = s.weightKg ?? 0;
+      const r = s.reps ?? 0;
+      const setTonnage = w * r;
+      totalTonnageKg += setTonnage;
+      existing.tonnageKg += setTonnage;
+
+      if (
+        s.weightKg !== null &&
+        (existing.bestWeightKg === null || s.weightKg > existing.bestWeightKg)
+      ) {
+        existing.bestWeightKg = s.weightKg;
+        existing.bestReps = s.reps;
+        existing.bestRpe = s.rpe;
+      } else if (existing.bestWeightKg === null && s.reps !== null) {
+        existing.bestReps = s.reps;
+        existing.bestRpe = s.rpe;
+      }
+    }
+
+    byEx.set(s.exerciseId, existing);
+  }
+
+  return {
+    totalWorkingSets,
+    totalWarmupSets,
+    totalTonnageKg: Math.round(totalTonnageKg),
+    exerciseResults: Array.from(byEx.values()).map((r) => ({
+      ...r,
+      tonnageKg: Math.round(r.tonnageKg),
+    })),
+  };
+}
+
 export function buildWeekDayPlans(params: {
   weekDates: string[];
   todayDate: string;
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
   weeklyTemplate?: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
   lastPerformanceByExercise: LastPerformanceMap;
+  workoutSets?: WorkoutSetRecord[];
 }): WorkoutDayPlan[] {
-  const { weekDates, todayDate, workoutSchedules, weeklyTemplate, lastPerformanceByExercise } =
-    params;
+  const {
+    weekDates,
+    todayDate,
+    workoutSchedules,
+    weeklyTemplate,
+    lastPerformanceByExercise,
+    workoutSets = [],
+  } = params;
 
   return weekDates.map((localDate) => {
     const sch = resolveScheduleForDate(localDate, workoutSchedules, weeklyTemplate);
@@ -83,6 +157,17 @@ export function buildWeekDayPlans(params: {
     }
 
     const isPastDay = localDate < todayDate;
+    const status =
+      sch.status === 'completed'
+        ? 'completed'
+        : sch.status === 'skipped'
+          ? 'skipped'
+          : sch.status === 'rescheduled'
+            ? 'rescheduled'
+            : isPastDay
+              ? 'missed'
+              : 'planned';
+
     return {
       id: localDate,
       dayShort,
@@ -90,16 +175,7 @@ export function buildWeekDayPlans(params: {
       isToday: localDate === todayDate,
       dayType: 'workout',
       splitName: sch.splitName,
-      status:
-        sch.status === 'completed'
-          ? 'completed'
-          : sch.status === 'skipped'
-            ? 'skipped'
-            : sch.status === 'rescheduled'
-              ? 'rescheduled'
-              : isPastDay
-                ? 'missed'
-                : 'planned',
+      status,
       muscleGroups: sch.muscleGroups,
       exercises: sch.exercises.map((t) => {
         const perf = lastPerformanceByExercise[t.exerciseId];
@@ -114,6 +190,8 @@ export function buildWeekDayPlans(params: {
           lastReps: perf?.reps ?? null,
         };
       }),
+      resultSummary:
+        status === 'completed' ? buildDayResultSummary(localDate, workoutSets) : undefined,
     };
   });
 }
@@ -227,4 +305,11 @@ export function buildExerciseLibraryItems(
         lastReps: perf?.reps ?? null,
       };
     });
+}
+
+/**
+ * Only today's scheduled workout can be started as an active session.
+ */
+export function canStartWorkoutOnDate(localDate: string, todayDate: string): boolean {
+  return localDate === todayDate;
 }
