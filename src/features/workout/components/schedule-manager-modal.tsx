@@ -1,60 +1,139 @@
-import { Moon, Plus, Trash2 } from 'lucide-react-native';
-import { Fragment, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Check, Moon } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
-import { Separator } from '@/components/ui/separator';
+import type {
+  ExerciseRecord,
+  ScheduleExerciseTarget,
+  WeekdayKey,
+  WeeklyScheduleSlot,
+  WorkoutPresetRecord,
+} from '@/core/store/seedData';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
 
-import { type WorkoutDayPlan } from '../workout.sample';
+import {
+  cloneExerciseTargets,
+  deriveMusclesFromTargets,
+  getWeekdayLabel,
+  WEEKDAYS_ORDERED,
+} from '../services/weeklySchedule';
+import { SchedulePackageEditor } from './schedule-package-editor';
+import { SchedulePresetsTab } from './schedule-presets-tab';
 
 type ScheduleManagerModalProps = {
   visible: boolean;
-  days: WorkoutDayPlan[];
+  weeklyTemplate: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
+  presets: WorkoutPresetRecord[];
+  allExercises: ExerciseRecord[];
   onClose: () => void;
-  onToggleDayType: (dayId: string) => void;
-  onUpdateDaySplit: (dayId: string, splitName: string, muscles: string[]) => void;
+  onSaveWeekdayTemplate: (weekday: WeekdayKey, slot: Omit<WeeklyScheduleSlot, 'weekday'>) => void;
+  onCreatePreset: (input: {
+    name: string;
+    muscleGroups: string[];
+    exercises: ScheduleExerciseTarget[];
+  }) => string;
+  onUpdatePreset: (
+    presetId: string,
+    input: {
+      name: string;
+      muscleGroups: string[];
+      exercises: ScheduleExerciseTarget[];
+    }
+  ) => void;
+  onDeletePreset: (presetId: string) => void;
 };
 
-const QUICK_SPLITS: { label: string; muscles: string[] }[] = [
-  { label: 'Push', muscles: ['Upper chest', 'Mid chest', 'Side delt', 'Triceps'] },
-  { label: 'Pull', muscles: ['Lats', 'Mid back', 'Rear delt', 'Biceps'] },
-  { label: 'Legs', muscles: ['Quadriceps', 'Hamstring', 'Glutes', 'Calves'] },
-  { label: 'Upper', muscles: ['Mid chest', 'Lats', 'Side delt', 'Triceps'] },
-];
+type ScheduleTab = 'edit-schedule' | 'edit-presets';
 
 export function ScheduleManagerModal({
   visible,
-  days,
+  weeklyTemplate,
+  presets,
+  allExercises,
   onClose,
-  onToggleDayType,
-  onUpdateDaySplit,
+  onSaveWeekdayTemplate,
+  onCreatePreset,
+  onUpdatePreset,
+  onDeletePreset,
 }: ScheduleManagerModalProps) {
-  const [tab, setTab] = useState<'list' | 'edit'>('list');
-  const [targetDayId, setTargetDayId] = useState<string>(days[days.length - 1]?.id ?? '');
-  const [customSplit, setCustomSplit] = useState('Push');
-  const [selectedMuscles, setSelectedMuscles] = useState<string[]>([
-    'Upper chest',
-    'Mid chest',
-    'Side delt',
-    'Triceps',
-  ]);
+  const [tab, setTab] = useState<ScheduleTab>('edit-schedule');
+  const [selectedWeekday, setSelectedWeekday] = useState<WeekdayKey>(1);
+  const [isRestMode, setIsRestMode] = useState(
+    () => weeklyTemplate[1]?.dayType === 'rest'
+  );
+  const [splitName, setSplitName] = useState(
+    () => weeklyTemplate[1]?.splitName ?? presets[0]?.name ?? 'Push'
+  );
+  const [muscleGroups, setMuscleGroups] = useState<string[]>(
+    () =>
+      weeklyTemplate[1]?.muscleGroups ??
+      presets[0]?.muscleGroups ?? ['Upper chest', 'Mid chest', 'Side delt', 'Triceps']
+  );
+  const [packageExercises, setPackageExercises] = useState<ScheduleExerciseTarget[]>(() => {
+    const initialSlot = weeklyTemplate[1];
+    if (initialSlot && initialSlot.dayType === 'workout') {
+      return cloneExerciseTargets(initialSlot.exercises);
+    }
+    return presets[0] ? cloneExerciseTargets(presets[0].exercises) : [];
+  });
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const handleSaveSplit = () => {
-    const trimmed = customSplit.trim();
-    if (!trimmed) {
-      setFeedback('Nama split wajib diisi.');
+  const loadWeekdayIntoEditor = (weekday: WeekdayKey) => {
+    setSelectedWeekday(weekday);
+    setFeedback(null);
+    setSavedNotice(null);
+    const slot = weeklyTemplate[weekday];
+    if (!slot) {
+      const firstPreset = presets[0];
+      setIsRestMode(false);
+      setSplitName(firstPreset?.name ?? 'Push');
+      setMuscleGroups(firstPreset?.muscleGroups ?? []);
+      setPackageExercises(firstPreset ? cloneExerciseTargets(firstPreset.exercises) : []);
       return;
     }
-    onUpdateDaySplit(targetDayId || days[days.length - 1].id, trimmed, selectedMuscles);
+
+    if (slot.dayType === 'rest') {
+      setIsRestMode(true);
+      setSplitName('Rest');
+      setMuscleGroups(['Recovery']);
+      setPackageExercises([]);
+      return;
+    }
+
+    setIsRestMode(false);
+    setSplitName(slot.splitName);
+    setMuscleGroups(slot.muscleGroups);
+    setPackageExercises(cloneExerciseTargets(slot.exercises));
+  };
+
+  const handleSaveSchedule = () => {
+    if (!isRestMode && !splitName.trim()) {
+      setFeedback('Nama jadwal latihan wajib diisi.');
+      return;
+    }
+
+    const derivedMuscles = deriveMusclesFromTargets(packageExercises);
+    const resolvedMuscles = isRestMode
+      ? ['Recovery']
+      : derivedMuscles.length > 0
+        ? derivedMuscles
+        : muscleGroups;
+
+    onSaveWeekdayTemplate(selectedWeekday, {
+      dayType: isRestMode ? 'rest' : 'workout',
+      splitName: isRestMode ? 'Rest' : splitName.trim(),
+      muscleGroups: resolvedMuscles,
+      exercises: isRestMode ? [] : packageExercises,
+    });
     setFeedback(null);
-    setTab('list');
+    setSavedNotice(`Jadwal hari ${getWeekdayLabel(selectedWeekday)} disimpan (berulang mingguan).`);
   };
 
   return (
@@ -62,157 +141,210 @@ export function ScheduleManagerModal({
       visible={visible}
       onClose={onClose}
       title="Atur jadwal"
+      subtitle="Berulang otomatis tiap minggu"
       closeAccessibilityLabel="Tutup pengatur jadwal"
-      maxHeight="90%">
+      maxHeight="92%">
       <SegmentedControl
         options={[
-          { value: 'list', label: `Jadwal (${days.length})` },
-          { value: 'edit', label: 'Ubah split' },
+          { value: 'edit-schedule', label: 'Edit jadwal' },
+          { value: 'edit-presets', label: 'Edit preset / paket' },
         ]}
         value={tab}
-        onChange={(value) => setTab(value as 'list' | 'edit')}
+        onChange={(value) => {
+          setSavedNotice(null);
+          setFeedback(null);
+          setTab(value as ScheduleTab);
+        }}
         className="mt-3"
-        accessibilityLabel="Tab pengatur jadwal"
+        accessibilityLabel="Menu atur jadwal"
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} className="mt-4">
-            {tab === 'list' ? (
-              <Card className="px-4 py-1">
-                {days.map((day, index) => (
-                  <Fragment key={day.id}>
-                    {index > 0 ? <Separator className="bg-border/80" /> : null}
-                    <View className="flex-row items-center gap-3 py-3">
-                      <View className="h-12 w-11 items-center justify-center rounded-xl bg-secondary/70">
-                        <Text className="text-2xs text-muted-foreground">{day.dayShort}</Text>
-                        <Text className="text-sm font-bold text-foreground">{day.dayNumber}</Text>
-                      </View>
-                      <View className="flex-1">
-                        <View className="flex-row items-center gap-1.5">
-                          <Text className="text-sm font-semibold text-foreground">
-                            {day.dayType === 'rest'
-                              ? 'Istirahat'
-                              : day.splitName || 'Belum dijadwalkan'}
-                          </Text>
-                          {day.dayType === 'rest' ? (
-                            <Moon size={13} color={Tone.mutedForeground} strokeWidth={2} />
-                          ) : null}
-                        </View>
-                        <Text className="mt-0.5 text-xs text-muted-foreground">
-                          {day.dayType === 'rest'
-                            ? 'Hari istirahat'
-                            : day.muscleGroups.length > 0
-                              ? `${day.muscleGroups.join(', ')} · ${day.exercises.length} gerakan`
-                              : `${day.exercises.length} gerakan`}
-                        </Text>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          day.dayType === 'rest'
-                            ? `Aktifkan latihan hari ${day.dayShort}`
-                            : `Jadikan hari istirahat untuk ${day.dayShort}`
-                        }
-                        onPress={() => onToggleDayType(day.id)}
-                        className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-card active:opacity-80">
-                        {day.dayType === 'rest' ? (
-                          <Plus size={16} color={Tone.primaryLight} strokeWidth={2} />
-                        ) : (
-                          <Trash2 size={16} color={Tone.dangerBright} strokeWidth={2} />
-                        )}
-                      </Pressable>
-                    </View>
-                  </Fragment>
-                ))}
-              </Card>
-            ) : (
-              <View className="pb-4">
+      {tab === 'edit-schedule' ? (
+        <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
+          <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
+            Pilih hari
+          </Text>
+          <View className="mt-2 flex-row justify-between gap-1.5">
+            {WEEKDAYS_ORDERED.map((day) => {
+              const active = day.key === selectedWeekday;
+              const slot = weeklyTemplate[day.key];
+              const isDayWorkout = slot?.dayType === 'workout';
+              const isDayRest = slot?.dayType === 'rest';
+              return (
+                <Pressable
+                  key={day.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit hari ${day.label}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => loadWeekdayIntoEditor(day.key)}
+                  className={cn(
+                    'min-h-[46px] flex-1 items-center justify-center gap-1 rounded-xl border py-1.5 active:opacity-80',
+                    active ? 'border-primary bg-primary' : 'border-border bg-card'
+                  )}>
+                  <Text
+                    className={cn(
+                      'text-xs font-semibold',
+                      active ? 'text-primary-foreground' : 'text-foreground'
+                    )}>
+                    {day.short}
+                  </Text>
+                  <View
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      active
+                        ? 'bg-primary-foreground'
+                        : isDayWorkout
+                          ? 'bg-primary'
+                          : isDayRest
+                            ? 'bg-recovery'
+                            : 'bg-border'
+                    )}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View className="mt-3 flex-row items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">
+            <View className="flex-1">
+              <Text className="text-sm font-semibold text-foreground">
+                {isRestMode ? 'Rest (Hari istirahat)' : 'Workout (Hari latihan)'}
+              </Text>
+              <Text className="text-2xs text-muted-foreground">
+                Hari {getWeekdayLabel(selectedWeekday)} setiap minggu
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel={`Toggle Workout atau Rest untuk hari ${getWeekdayLabel(selectedWeekday)}`}
+              value={!isRestMode}
+              onValueChange={(workoutEnabled) => {
+                setSavedNotice(null);
+                setIsRestMode(!workoutEnabled);
+                if (workoutEnabled && (!splitName || splitName === 'Rest')) {
+                  const first = presets[0];
+                  setSplitName(first?.name ?? 'Push');
+                  setMuscleGroups(first?.muscleGroups ?? []);
+                  if (packageExercises.length === 0 && first) {
+                    setPackageExercises(cloneExerciseTargets(first.exercises));
+                  }
+                }
+              }}
+              trackColor={{ false: Tone.border, true: Tone.primary }}
+              thumbColor={Tone.white}
+            />
+          </View>
+
+          {isRestMode ? (
+            <Card className="mt-4 items-center p-5">
+              <Moon size={22} color={Tone.recovery} strokeWidth={2} />
+              <Text className="mt-2 text-sm font-semibold text-foreground">
+                Hari istirahat untuk {getWeekdayLabel(selectedWeekday)}
+              </Text>
+              <Text className="mt-1 text-center text-xs text-muted-foreground">
+                Setiap hari {getWeekdayLabel(selectedWeekday)} akan otomatis ditandai sebagai Rest
+                Day.
+              </Text>
+            </Card>
+          ) : (
+            <>
+              <View className="mt-4 flex-row items-center justify-between gap-2">
                 <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
-                  Pilih hari
+                  Pakai preset
                 </Text>
-                <View className="mt-2 flex-row flex-wrap gap-2">
-                  {days.map((day) => {
-                    const active = day.id === targetDayId;
-                    return (
-                      <Pressable
-                        key={day.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => {
-                          setTargetDayId(day.id);
-                          setCustomSplit(day.dayType === 'rest' ? 'Push' : day.splitName || 'Push');
-                          if (day.muscleGroups.length > 0 && day.dayType === 'workout') {
-                            setSelectedMuscles(day.muscleGroups);
-                          }
-                        }}
-                        className={cn(
-                          'min-h-[40px] items-center justify-center rounded-xl border px-3.5 py-2',
-                          active ? 'border-primary bg-primary' : 'border-border bg-card'
-                        )}>
-                        <Text
-                          className={cn(
-                            'text-xs font-semibold',
-                            active ? 'text-primary-foreground' : 'text-foreground'
-                          )}>
-                          {day.dayShort} {day.dayNumber}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text className="mt-4 text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
-                  Preset split
-                </Text>
-                <View className="mt-2 flex-row flex-wrap gap-2">
-                  {QUICK_SPLITS.map((preset) => {
-                    const active = customSplit === preset.label;
-                    return (
-                      <Pressable
-                        key={preset.label}
-                        accessibilityRole="button"
-                        onPress={() => {
-                          setCustomSplit(preset.label);
-                          setSelectedMuscles(preset.muscles);
-                        }}
-                        className={cn(
-                          'min-h-[40px] items-center justify-center rounded-full border px-4 py-1.5',
-                          active ? 'border-primary bg-primary/20' : 'border-border bg-card'
-                        )}>
-                        <Text
-                          className={cn(
-                            'text-xs font-semibold',
-                            active ? 'text-primary-light' : 'text-secondary-foreground'
-                          )}>
-                          {preset.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <Text className="mt-4 text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
-                  Nama split
-                </Text>
-                <Input
-                  value={customSplit}
-                  onChangeText={setCustomSplit}
-                  placeholder="Contoh: Push / Upper / Full Body"
-                  accessibilityLabel="Nama split latihan"
-                  className="mt-2"
-                />
-                {feedback ? (
-                  <Text className="mt-1.5 text-xs text-red-400">{feedback}</Text>
-                ) : null}
-
-                <Button
-                  size="lg"
-                  label="Simpan perubahan jadwal"
-                  className="mt-5 rounded-xl"
-                  onPress={handleSaveSplit}
-                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setTab('edit-presets')}
+                  className="px-2 py-1 active:opacity-80">
+                  <Text className="text-[11px] font-semibold text-primary-light">
+                    Kelola preset
+                  </Text>
+                </Pressable>
               </View>
-            )}
-      </ScrollView>
+
+              <View className="mt-1.5 flex-row flex-wrap gap-2">
+                {presets.map((preset) => {
+                  const active = preset.name.toLowerCase() === splitName.trim().toLowerCase();
+                  return (
+                    <Pressable
+                      key={preset.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Terapkan preset ${preset.name}`}
+                      onPress={() => {
+                        setSavedNotice(null);
+                        setSplitName(preset.name);
+                        setMuscleGroups(preset.muscleGroups);
+                        setPackageExercises(cloneExerciseTargets(preset.exercises));
+                      }}
+                      className={cn(
+                        'min-h-[38px] flex-row items-center gap-1 rounded-full border px-3.5 py-1.5 active:opacity-80',
+                        active ? 'border-primary bg-primary/20' : 'border-border bg-card'
+                      )}>
+                      <Text
+                        className={cn(
+                          'text-xs font-semibold',
+                          active ? 'text-primary-light' : 'text-secondary-foreground'
+                        )}>
+                        {preset.name}
+                      </Text>
+                      <Text className="text-[11px] text-muted-foreground">
+                        ({preset.exercises.length})
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text className="mt-4 text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
+                Nama jadwal / split
+              </Text>
+              <Input
+                value={splitName}
+                onChangeText={(text) => {
+                  setSplitName(text);
+                  setSavedNotice(null);
+                }}
+                placeholder="Contoh: Push / Upper A / Full Body"
+                accessibilityLabel="Nama jadwal atau split latihan"
+                className="mt-2"
+              />
+
+              <SchedulePackageEditor
+                exercises={packageExercises}
+                allExercises={allExercises}
+                onChange={(next) => {
+                  setPackageExercises(next);
+                  setSavedNotice(null);
+                }}
+              />
+            </>
+          )}
+
+          {feedback ? <Text className="mt-2 text-xs text-red-400">{feedback}</Text> : null}
+          {savedNotice ? (
+            <View className="mt-3 flex-row items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/15 px-3 py-2">
+              <Check size={14} color={Tone.primaryLight} strokeWidth={2.5} />
+              <Text className="flex-1 text-xs font-medium text-primary-light">{savedNotice}</Text>
+            </View>
+          ) : null}
+
+          <View className="pb-2 pt-4">
+            <Button
+              size="lg"
+              label={`Simpan jadwal ${getWeekdayLabel(selectedWeekday)}`}
+              className="rounded-xl"
+              onPress={handleSaveSchedule}
+            />
+          </View>
+        </ScrollView>
+      ) : (
+        <SchedulePresetsTab
+          presets={presets}
+          allExercises={allExercises}
+          onCreatePreset={onCreatePreset}
+          onUpdatePreset={onUpdatePreset}
+          onDeletePreset={onDeletePreset}
+        />
+      )}
     </BottomSheetModal>
   );
 }

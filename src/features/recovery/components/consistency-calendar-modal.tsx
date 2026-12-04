@@ -3,12 +3,18 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { DailyModuleRecord, WorkoutScheduleRecord } from '@/core/store/seedData';
+import type {
+  DailyModuleRecord,
+  WeekdayKey,
+  WeeklyScheduleSlot,
+  WorkoutScheduleRecord,
+} from '@/core/store/seedData';
 import {
   getMonthCalendarGrid,
   getMonthTitleIndonesian,
   parseLocalDate,
 } from '@/core/utils/date';
+import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
 
@@ -18,6 +24,7 @@ type ConsistencyCalendarModalProps = {
   todayDate: string;
   dailyModules: Record<string, DailyModuleRecord>;
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
+  weeklyTemplate?: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
   onSelectDate: (localDate: string) => void;
   onClose: () => void;
 };
@@ -30,6 +37,7 @@ export function ConsistencyCalendarModal({
   todayDate,
   dailyModules,
   workoutSchedules,
+  weeklyTemplate,
   onSelectDate,
   onClose,
 }: ConsistencyCalendarModalProps) {
@@ -98,7 +106,7 @@ export function ConsistencyCalendarModal({
               }
               const dayNum = Number(dateStr.slice(8, 10));
               const mod = dailyModules[dateStr];
-              const sch = workoutSchedules[dateStr];
+              const sch = resolveScheduleForDate(dateStr, workoutSchedules, weeklyTemplate);
               const isSelected = dateStr === selectedDate;
               const isToday = dateStr === todayDate;
 

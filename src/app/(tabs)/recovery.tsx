@@ -33,6 +33,7 @@ import {
   deriveReadinessLabel,
   detectDeloadAlert,
 } from '@/features/recovery/services/recoveryStats';
+import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 import { Tone } from '@/theme/tokens';
 
 export default function RecoveryScreen() {
@@ -47,6 +48,7 @@ export default function RecoveryScreen() {
   const dailyModules = useFitBroStore((s) => s.dailyModules);
   const recoveryLogs = useFitBroStore((s) => s.recoveryLogs);
   const workoutSchedules = useFitBroStore((s) => s.workoutSchedules);
+  const weeklyTemplate = useFitBroStore((s) => s.weeklyTemplate);
   const postureRoutines = useFitBroStore((s) => s.postureRoutines);
   const postureLogs = useFitBroStore((s) => s.postureLogs);
   const complaints = useFitBroStore((s) => s.complaints);
@@ -68,8 +70,9 @@ export default function RecoveryScreen() {
         targetSleepMin: targets.targetSleepMin,
         recoveryLogs,
         workoutSchedules,
+        weeklyTemplate,
       }),
-    [recoveryLogs, targets.targetSleepMin, todayDate, weekDates, workoutSchedules]
+    [recoveryLogs, targets.targetSleepMin, todayDate, weekDates, weeklyTemplate, workoutSchedules]
   );
 
   const selectedRec = useMemo(
@@ -91,8 +94,11 @@ export default function RecoveryScreen() {
     [weekEntries]
   );
   const plannedRestCount = useMemo(
-    () => weekDates.filter((d) => workoutSchedules[d]?.dayType === 'rest').length || 2,
-    [weekDates, workoutSchedules]
+    () =>
+      weekDates.filter(
+        (d) => resolveScheduleForDate(d, workoutSchedules, weeklyTemplate)?.dayType === 'rest'
+      ).length || 2,
+    [weekDates, weeklyTemplate, workoutSchedules]
   );
   const deloadAlert = useMemo(
     () => detectDeloadAlert(weekEntries, targets.targetSleepMin),
@@ -264,6 +270,7 @@ export default function RecoveryScreen() {
         todayDate={todayDate}
         dailyModules={dailyModules}
         workoutSchedules={workoutSchedules}
+        weeklyTemplate={weeklyTemplate}
         onSelectDate={setSelectedDate}
         onClose={() => setIsCalendarOpen(false)}
       />

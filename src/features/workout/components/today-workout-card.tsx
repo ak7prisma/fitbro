@@ -28,6 +28,8 @@ function getEyebrowLabel(day: WorkoutDayPlan): string {
       return `${prefix} · SELESAI`;
     case 'skipped':
       return `${prefix} · DILEWATI`;
+    case 'missed':
+      return `${prefix} · TIDAK LATIHAN (BOLOS)`;
     case 'rescheduled':
       return `${prefix} · DIJADWAL ULANG`;
     case 'rest':

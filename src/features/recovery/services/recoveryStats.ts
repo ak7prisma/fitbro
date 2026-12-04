@@ -1,10 +1,16 @@
 import { averageIgnoringNull } from '@/core/engine/aggregators';
-import type { RecoveryDayRecord, WorkoutScheduleRecord } from '@/core/store/seedData';
+import type {
+  RecoveryDayRecord,
+  WeekdayKey,
+  WeeklyScheduleSlot,
+  WorkoutScheduleRecord,
+} from '@/core/store/seedData';
 import {
   formatDuration,
   formatShortIndonesianDate,
   getShortDayName,
 } from '@/core/utils/date';
+import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 
 import type { RecoveryDayEntry } from '../recovery.sample';
 
@@ -71,11 +77,13 @@ export function buildRecoveryWeekEntries(params: {
   targetSleepMin: number;
   recoveryLogs: Record<string, RecoveryDayRecord>;
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
+  weeklyTemplate?: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
 }): RecoveryDayEntry[] {
-  const { weekDates, todayDate, targetSleepMin, recoveryLogs, workoutSchedules } = params;
+  const { weekDates, todayDate, targetSleepMin, recoveryLogs, workoutSchedules, weeklyTemplate } =
+    params;
   return weekDates.map((localDate) => {
     const rec = recoveryLogs[localDate];
-    const sch = workoutSchedules[localDate];
+    const sch = resolveScheduleForDate(localDate, workoutSchedules, weeklyTemplate);
     const isLogged =
       rec && (rec.sleepMinutes !== null || rec.energy !== null || rec.fatigue !== null);
     const trainingType: RecoveryDayEntry['trainingType'] =

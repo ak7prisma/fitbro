@@ -1,4 +1,4 @@
-import { Check, Moon } from 'lucide-react-native';
+import { Check, Moon, X } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
@@ -14,29 +14,44 @@ type WeekProgressCardProps = {
 };
 
 export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgressCardProps) {
-  const workoutDays = days.filter((day) => day.dayType === 'workout');
+  const workoutDays = days.filter((day) => day.dayType === 'workout' && day.splitName.length > 0);
   const completedCount = workoutDays.filter((day) => day.status === 'completed').length;
+  const missedCount = workoutDays.filter((day) => day.status === 'missed').length;
   const totalSessions = workoutDays.length;
+  const todayIndex = days.findIndex((day) => day.isToday);
 
   return (
     <Card className="mt-4 p-4">
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between gap-2">
         <Text className="text-base font-semibold text-foreground">Minggu ini</Text>
-        <View className="rounded-full bg-secondary px-3 py-1">
-          <Text className="text-xs font-semibold text-foreground">
-            {completedCount} / {totalSessions} sesi
-          </Text>
+        <View className="flex-row items-center gap-1.5">
+          {missedCount > 0 ? (
+            <View className="rounded-full bg-destructive/20 px-2.5 py-1">
+              <Text className="text-2xs font-semibold text-red-400">
+                {missedCount} bolos
+              </Text>
+            </View>
+          ) : null}
+          <View className="rounded-full bg-secondary px-3 py-1">
+            <Text className="text-xs font-semibold text-foreground">
+              {completedCount} / {totalSessions} sesi
+            </Text>
+          </View>
         </View>
       </View>
 
       <View className="mt-4 flex-row items-start justify-between">
         {days.map((day, index) => {
           const isSelected = day.id === selectedDayId;
+          const isToday = Boolean(day.isToday);
           const isRest = day.dayType === 'rest';
           const isCompleted = day.status === 'completed';
-          const prevCompleted = index > 0 && days[index - 1]?.status === 'completed';
+          const isMissed = day.status === 'missed';
+
           const showLeftLine = index > 0;
           const showRightLine = index < days.length - 1;
+          const leftElapsed = todayIndex >= 0 && index <= todayIndex;
+          const rightElapsed = todayIndex >= 0 && index < todayIndex;
 
           return (
             <Pressable
@@ -44,14 +59,18 @@ export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgr
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`${day.dayShort} ${day.dayNumber}${
-                day.splitName ? `, ${day.splitName}` : ''
+                isMissed ? ', bolos tidak latihan' : day.splitName ? `, ${day.splitName}` : ''
               }`}
               onPress={() => onSelectDay(day.id)}
               className="flex-1 items-center active:opacity-80">
               <Text
                 className={cn(
                   'mb-2 text-2xs font-medium',
-                  isSelected ? 'font-semibold text-primary-light' : 'text-muted-foreground'
+                  isSelected || isToday
+                    ? 'font-semibold text-primary-light'
+                    : isMissed
+                      ? 'text-red-400'
+                      : 'text-muted-foreground'
                 )}>
                 {day.dayShort}
               </Text>
@@ -62,11 +81,7 @@ export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgr
                     <View
                       className={cn(
                         'h-[2px] w-full',
-                        prevCompleted && (isCompleted || isSelected)
-                          ? 'bg-primary'
-                          : prevCompleted
-                            ? 'bg-primary/60'
-                            : 'bg-border'
+                        leftElapsed ? 'bg-primary' : 'bg-border'
                       )}
                     />
                   ) : null}
@@ -78,20 +93,30 @@ export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgr
                     isSelected
                       ? 'border-primary bg-primary'
                       : isCompleted
-                        ? 'border-primary bg-primary/20'
-                        : isRest
-                          ? 'border-dashed border-border bg-transparent'
-                          : 'border-border bg-secondary/40'
+                        ? 'border-workout bg-workout/20'
+                        : isMissed
+                          ? 'border-red-500/60 bg-destructive/20'
+                          : isToday
+                            ? 'border-primary bg-primary/15'
+                            : isRest
+                              ? 'border-dashed border-border bg-transparent'
+                              : 'border-border bg-secondary/40'
                   )}>
                   {isCompleted && !isSelected ? (
-                    <Check size={15} color={Tone.primaryLight} strokeWidth={2.5} />
+                    <Check size={15} color={Tone.workout} strokeWidth={2.5} />
+                  ) : isMissed && !isSelected ? (
+                    <X size={15} color={Tone.dangerBright} strokeWidth={2.5} />
                   ) : isRest && !isSelected ? (
                     <Moon size={14} color={Tone.mutedForeground} strokeWidth={2} />
                   ) : (
                     <Text
                       className={cn(
                         'text-sm font-bold',
-                        isSelected ? 'text-primary-foreground' : 'text-foreground'
+                        isSelected
+                          ? 'text-primary-foreground'
+                          : isToday
+                            ? 'text-primary-light'
+                            : 'text-foreground'
                       )}>
                       {day.dayNumber}
                     </Text>
@@ -103,7 +128,7 @@ export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgr
                     <View
                       className={cn(
                         'h-[2px] w-full',
-                        isCompleted ? 'bg-primary' : 'bg-border'
+                        rightElapsed ? 'bg-primary' : 'bg-border'
                       )}
                     />
                   ) : null}
@@ -114,13 +139,15 @@ export function WeekProgressCard({ days, selectedDayId, onSelectDay }: WeekProgr
                 numberOfLines={1}
                 className={cn(
                   'mt-2 text-2xs',
-                  day.splitName
-                    ? isSelected
-                      ? 'font-semibold text-foreground'
-                      : 'text-muted-foreground'
-                    : 'text-muted-foreground/50'
+                  isMissed
+                    ? 'font-semibold text-red-400'
+                    : day.splitName
+                      ? isSelected || isToday
+                        ? 'font-semibold text-foreground'
+                        : 'text-muted-foreground'
+                      : 'text-muted-foreground/50'
                 )}>
-                {day.splitName || '-'}
+                {isMissed ? 'Bolos' : day.splitName || '-'}
               </Text>
             </Pressable>
           );

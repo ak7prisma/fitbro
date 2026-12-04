@@ -3,6 +3,8 @@ import { evaluateProgressiveOverload } from '@/core/engine/progressiveOverload';
 import type {
   ExerciseRecord,
   RecoveryDayRecord,
+  WeekdayKey,
+  WeeklyScheduleSlot,
   WorkoutScheduleRecord,
   WorkoutSetRecord,
 } from '@/core/store/seedData';
@@ -10,6 +12,7 @@ import { getShortDayName, parseLocalDate } from '@/core/utils/date';
 import { formatWeight } from '@/core/utils/format';
 
 import type { ExerciseLibraryItem, WorkoutDayPlan, WorkoutPrItem } from '../workout.sample';
+import { resolveScheduleForDate } from './weeklySchedule';
 
 export type LastPerformanceMap = Record<string, { weightKg: number | null; reps: number | null }>;
 
@@ -39,12 +42,14 @@ export function buildWeekDayPlans(params: {
   weekDates: string[];
   todayDate: string;
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
+  weeklyTemplate?: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
   lastPerformanceByExercise: LastPerformanceMap;
 }): WorkoutDayPlan[] {
-  const { weekDates, todayDate, workoutSchedules, lastPerformanceByExercise } = params;
+  const { weekDates, todayDate, workoutSchedules, weeklyTemplate, lastPerformanceByExercise } =
+    params;
 
   return weekDates.map((localDate) => {
-    const sch = workoutSchedules[localDate];
+    const sch = resolveScheduleForDate(localDate, workoutSchedules, weeklyTemplate);
     const parsed = parseLocalDate(localDate);
     const dayShort = getShortDayName(localDate);
     const dayNumber = parsed.getDate();
@@ -77,6 +82,7 @@ export function buildWeekDayPlans(params: {
       };
     }
 
+    const isPastDay = localDate < todayDate;
     return {
       id: localDate,
       dayShort,
@@ -91,7 +97,9 @@ export function buildWeekDayPlans(params: {
             ? 'skipped'
             : sch.status === 'rescheduled'
               ? 'rescheduled'
-              : 'planned',
+              : isPastDay
+                ? 'missed'
+                : 'planned',
       muscleGroups: sch.muscleGroups,
       exercises: sch.exercises.map((t) => {
         const perf = lastPerformanceByExercise[t.exerciseId];

@@ -7,13 +7,14 @@ import { SegmentedControl } from '@/components/ui/segmented';
 import { detectSessionPrs } from '@/core/engine/aggregators';
 import type { WorkoutScheduleRecord } from '@/core/store/seedData';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
-import { addDaysToLocalDate, getRollingDateRange } from '@/core/utils/date';
+import { addDaysToLocalDate, getMondayToSundayRange } from '@/core/utils/date';
 import { ActiveWorkoutModal } from '@/features/workout/components/active-workout-modal';
 import { ExerciseLibraryView } from '@/features/workout/components/exercise-library-view';
 import { ScheduleManagerModal } from '@/features/workout/components/schedule-manager-modal';
 import { TodayPrCard } from '@/features/workout/components/today-pr-card';
 import { TodayWorkoutCard } from '@/features/workout/components/today-workout-card';
 import { WeekProgressCard } from '@/features/workout/components/week-progress-card';
+import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 import {
   buildDisplayedPrs,
   buildExerciseLibraryItems,
@@ -43,6 +44,8 @@ export default function WorkoutScreen() {
   const selectedDate = useFitBroStore((s) => s.selectedDate);
   const setSelectedDate = useFitBroStore((s) => s.setSelectedDate);
   const workoutSchedules = useFitBroStore((s) => s.workoutSchedules);
+  const weeklyTemplate = useFitBroStore((s) => s.weeklyTemplate);
+  const workoutPresets = useFitBroStore((s) => s.workoutPresets);
   const workoutSets = useFitBroStore((s) => s.workoutSets);
   const recoveryLogs = useFitBroStore((s) => s.recoveryLogs);
   const targets = useFitBroStore((s) => s.targets);
@@ -51,14 +54,16 @@ export default function WorkoutScreen() {
   const skipScheduledWorkout = useFitBroStore((s) => s.skipScheduledWorkout);
   const restoreScheduledWorkout = useFitBroStore((s) => s.restoreScheduledWorkout);
   const rescheduleWorkout = useFitBroStore((s) => s.rescheduleWorkout);
-  const toggleScheduleDayType = useFitBroStore((s) => s.toggleScheduleDayType);
-  const updateScheduleSplit = useFitBroStore((s) => s.updateScheduleSplit);
+  const saveWeekdayTemplate = useFitBroStore((s) => s.saveWeekdayTemplate);
+  const createWorkoutPreset = useFitBroStore((s) => s.createWorkoutPreset);
+  const updateWorkoutPreset = useFitBroStore((s) => s.updateWorkoutPreset);
+  const deleteWorkoutPreset = useFitBroStore((s) => s.deleteWorkoutPreset);
   const addCustomExercise = useFitBroStore((s) => s.addCustomExercise);
   const completeWorkoutSession = useFitBroStore((s) => s.completeWorkoutSession);
 
   const [sessionPrs, setSessionPrs] = useState<WorkoutPrItem[]>([]);
 
-  const weekDates = useMemo(() => getRollingDateRange(todayDate, 7), [todayDate]);
+  const weekDates = useMemo(() => getMondayToSundayRange(todayDate).dates, [todayDate]);
   const activeDayId = weekDates.includes(selectedDate) ? selectedDate : todayDate;
 
   const lastPerformanceByExercise = useMemo(
@@ -75,16 +80,20 @@ export default function WorkoutScreen() {
         weekDates,
         todayDate,
         workoutSchedules,
+        weeklyTemplate,
         lastPerformanceByExercise,
       }),
-    [lastPerformanceByExercise, todayDate, weekDates, workoutSchedules]
+    [lastPerformanceByExercise, todayDate, weekDates, weeklyTemplate, workoutSchedules]
   );
   const selectedDayPlan = useMemo(
     () => weekDayPlans.find((d) => d.id === activeDayId) ?? weekDayPlans[weekDayPlans.length - 1],
     [activeDayId, weekDayPlans]
   );
 
-  const selectedSchedule = workoutSchedules[activeDayId] ?? null;
+  const selectedSchedule = useMemo(
+    () => resolveScheduleForDate(activeDayId, workoutSchedules, weeklyTemplate) ?? null,
+    [activeDayId, weeklyTemplate, workoutSchedules]
+  );
   const overloadHints = useMemo(
     () =>
       buildWorkoutOverloadHints({
@@ -167,10 +176,14 @@ export default function WorkoutScreen() {
 
       <ScheduleManagerModal
         visible={isScheduleModalOpen}
-        days={weekDayPlans}
+        weeklyTemplate={weeklyTemplate}
+        presets={workoutPresets}
+        allExercises={exercises}
         onClose={() => setIsScheduleModalOpen(false)}
-        onToggleDayType={toggleScheduleDayType}
-        onUpdateDaySplit={updateScheduleSplit}
+        onSaveWeekdayTemplate={saveWeekdayTemplate}
+        onCreatePreset={createWorkoutPreset}
+        onUpdatePreset={updateWorkoutPreset}
+        onDeletePreset={deleteWorkoutPreset}
       />
 
       <ActiveWorkoutModal

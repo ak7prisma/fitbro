@@ -36,6 +36,7 @@ import {
   buildWeightSummary,
 } from '@/features/home/services/todayStats';
 import { ConsistencyCalendarModal } from '@/features/recovery/components/consistency-calendar-modal';
+import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 import { Tone } from '@/theme/tokens';
 
 function SyncStatusPill({
@@ -98,6 +99,7 @@ export default function TodayScreen() {
   const hydrationLogs = useFitBroStore((s) => s.hydrationLogs);
   const recoveryLogs = useFitBroStore((s) => s.recoveryLogs);
   const workoutSchedules = useFitBroStore((s) => s.workoutSchedules);
+  const weeklyTemplate = useFitBroStore((s) => s.weeklyTemplate);
   const workoutSets = useFitBroStore((s) => s.workoutSets);
   const saveBodyMetrics = useFitBroStore((s) => s.saveBodyMetrics);
 
@@ -107,8 +109,11 @@ export default function TodayScreen() {
   const isReadOnly = !isFuture && !isWithinEditWindow(selectedDate, todayDate);
 
   const scheduleSummary = useMemo(
-    () => buildTodayScheduleSummary(workoutSchedules[selectedDate]),
-    [selectedDate, workoutSchedules]
+    () =>
+      buildTodayScheduleSummary(
+        resolveScheduleForDate(selectedDate, workoutSchedules, weeklyTemplate)
+      ),
+    [selectedDate, weeklyTemplate, workoutSchedules]
   );
   const dailyNutrition = useMemo(
     () =>
@@ -266,6 +271,7 @@ export default function TodayScreen() {
         todayDate={todayDate}
         dailyModules={dailyModules}
         workoutSchedules={workoutSchedules}
+        weeklyTemplate={weeklyTemplate}
         onSelectDate={setSelectedDate}
         onClose={() => setIsCalendarOpen(false)}
       />
