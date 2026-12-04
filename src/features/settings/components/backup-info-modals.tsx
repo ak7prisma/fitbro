@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Modal, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Text, View } from 'react-native';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 
 import type { InfoModalTopic } from '../settings.types';
@@ -151,38 +151,15 @@ export function LogoutConfirmModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
-  const insets = useSafeAreaInsets();
-
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 items-center justify-center bg-black/75 px-5">
-        <View
-          style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-          className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
-          <Text className="text-lg font-bold text-foreground">Reset sesi lokal?</Text>
-          <Text className="mt-2 text-sm leading-5 text-muted-foreground">
-            Pastikan Anda sudah melakukan Backup JSON sebelum mereset seluruh data lokal ke kondisi
-            awal.
-          </Text>
-
-          <View className="mt-5 flex-row gap-3">
-            <Button
-              variant="outline"
-              size="default"
-              label="Batal"
-              className="flex-1 rounded-xl"
-              onPress={onClose}
-            />
-            <Button
-              variant="destructive"
-              size="default"
-              label="Ya, Reset Data"
-              className="flex-1 rounded-xl"
-              onPress={onConfirm}
-            />
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <ConfirmModal
+      visible={visible}
+      variant="destructive"
+      title="Reset sesi lokal?"
+      description="Pastikan Anda sudah melakukan Backup JSON sebelum mereset seluruh data lokal ke kondisi awal."
+      confirmLabel="Ya, Reset Data"
+      onCancel={onClose}
+      onConfirm={onConfirm}
+    />
   );
 }

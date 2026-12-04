@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import type { UserTargetsValues } from '@/core/schemas/domain';
 
@@ -23,6 +24,7 @@ function ProfileEditContent({
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [email, setEmail] = useState(profile.email);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleSave = () => {
     if (!displayName.trim()) {
@@ -30,10 +32,15 @@ function ProfileEditContent({
       return;
     }
     setErrorMsg(null);
+    setConfirmOpen(true);
+  };
+
+  const executeSave = () => {
     onSave({
       displayName: displayName.trim(),
       email: email.trim() || 'nama@email.com',
     });
+    setConfirmOpen(false);
   };
 
   return (
@@ -77,6 +84,15 @@ function ProfileEditContent({
           onPress={handleSave}
         />
       </View>
+
+      <ConfirmModal
+        visible={confirmOpen}
+        title="Simpan perubahan profil?"
+        description="Nama pengguna dan email lokal akan diperbarui."
+        confirmLabel="Ya, Simpan"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={executeSave}
+      />
     </>
   );
 }
@@ -142,6 +158,7 @@ function TargetsModalContent({
   onSave: (next: UserTargetsValues) => void;
 }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingTargets, setPendingTargets] = useState<UserTargetsValues | null>(null);
   const { control, handleSubmit } = useForm<TargetsFormValues>({
     resolver: zodResolver(TargetsFormSchema),
     defaultValues: {
@@ -174,7 +191,7 @@ function TargetsModalContent({
       return;
     }
     setErrorMsg(null);
-    onSave(parsed);
+    setPendingTargets(parsed);
   });
 
   return (
@@ -211,6 +228,20 @@ function TargetsModalContent({
         label="Simpan target"
         className="mt-2 rounded-xl"
         onPress={() => void onSubmit()}
+      />
+
+      <ConfirmModal
+        visible={pendingTargets !== null}
+        title="Simpan target harian?"
+        description="Perubahan target kalori, makro, air, tidur, dan jadwal gym akan dipakai untuk evaluasi harian."
+        confirmLabel="Ya, Simpan"
+        onCancel={() => setPendingTargets(null)}
+        onConfirm={() => {
+          if (pendingTargets) {
+            onSave(pendingTargets);
+          }
+          setPendingTargets(null);
+        }}
       />
     </>
   );

@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
@@ -110,6 +111,10 @@ function AddMealItemContent({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiMeta, setAiMeta] = useState<MealAiEstimateMeta | null>(null);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingEditPayload, setPendingEditPayload] = useState<
+    Parameters<AddMealItemModalProps['onSaveItem']>[0] | null
+  >(null);
 
   const {
     control,
@@ -250,7 +255,7 @@ function AddMealItemContent({
         values.carbsText !== aiMeta?.baselineCarbs ||
         values.fatText !== aiMeta?.baselineFat);
 
-    onSaveItem({
+    const payload: Parameters<AddMealItemModalProps['onSaveItem']>[0] = {
       id: editingItem?.id,
       mealType: editingItem?.mealType ?? mealType,
       foodName: values.foodName.trim(),
@@ -263,7 +268,14 @@ function AddMealItemContent({
       localPhotoUri,
       isAiEstimated: aiPreviewGenerated || Boolean(editingItem?.isAiEstimated),
       isUserCorrected: Boolean(editingItem?.isUserCorrected) || wasCorrected,
-    });
+    };
+
+    if (editingItem) {
+      setPendingEditPayload(payload);
+      return;
+    }
+
+    onSaveItem(payload);
   });
 
   return (
@@ -379,7 +391,7 @@ function AddMealItemContent({
               size="lg"
               accessibilityLabel={`Hapus ${editingItem.foodName}`}
               className="rounded-xl px-4"
-              onPress={() => onDeleteItem(editingItem.id)}>
+              onPress={() => setConfirmDelete(true)}>
               <Trash2 size={18} color={Tone.white} strokeWidth={2} />
             </Button>
           ) : (
@@ -401,6 +413,31 @@ function AddMealItemContent({
       ) : (
         <Button size="lg" label="Tutup" className="mt-2 rounded-xl" onPress={onClose} />
       )}
+
+      <ConfirmModal
+        visible={confirmDelete || pendingEditPayload !== null}
+        variant={confirmDelete ? 'destructive' : 'default'}
+        title={confirmDelete ? 'Hapus catatan makanan?' : 'Simpan perubahan makanan?'}
+        description={
+          confirmDelete
+            ? `Catatan "${editingItem?.foodName ?? 'makanan'}" akan dihapus dari log hari ini.`
+            : `Perubahan catatan "${pendingEditPayload?.foodName ?? ''}" akan disimpan ke log hari ini.`
+        }
+        confirmLabel={confirmDelete ? 'Ya, Hapus' : 'Ya, Simpan'}
+        onCancel={() => {
+          setConfirmDelete(false);
+          setPendingEditPayload(null);
+        }}
+        onConfirm={() => {
+          if (confirmDelete && editingItem) {
+            onDeleteItem(editingItem.id);
+            setConfirmDelete(false);
+          } else if (pendingEditPayload) {
+            onSaveItem(pendingEditPayload);
+            setPendingEditPayload(null);
+          }
+        }}
+      />
     </>
   );
 }

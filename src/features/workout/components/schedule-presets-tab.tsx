@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import type {
   ExerciseRecord,
@@ -50,6 +51,7 @@ export function SchedulePresetsTab({
   );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'save' | 'delete' | null>(null);
 
   const selectedPreset = presets.find((p) => p.id === editingPresetId) ?? null;
 
@@ -69,6 +71,27 @@ export function SchedulePresetsTab({
     setSavedNotice(null);
   };
 
+  const executeSaveUpdate = () => {
+    if (!selectedPreset) return;
+    const trimmed = nameDraft.trim();
+    const derivedMuscles = deriveMusclesFromTargets(exercisesDraft);
+    const muscleGroups =
+      derivedMuscles.length > 0
+        ? derivedMuscles
+        : selectedPreset.muscleGroups.length
+          ? selectedPreset.muscleGroups
+          : ['Full Body'];
+
+    onUpdatePreset(selectedPreset.id, {
+      name: trimmed,
+      muscleGroups,
+      exercises: exercisesDraft,
+    });
+    setSavedNotice(`Preset "${trimmed}" diperbarui.`);
+    setFeedback(null);
+    setConfirmAction(null);
+  };
+
   const handleSave = () => {
     const trimmed = nameDraft.trim();
     if (!trimmed) {
@@ -76,34 +99,24 @@ export function SchedulePresetsTab({
       return;
     }
 
-    const derivedMuscles = deriveMusclesFromTargets(exercisesDraft);
-    const muscleGroups =
-      derivedMuscles.length > 0
-        ? derivedMuscles
-        : selectedPreset?.muscleGroups.length
-          ? selectedPreset.muscleGroups
-          : ['Full Body'];
-
     if (selectedPreset) {
-      onUpdatePreset(selectedPreset.id, {
-        name: trimmed,
-        muscleGroups,
-        exercises: exercisesDraft,
-      });
-      setSavedNotice(`Preset "${trimmed}" diperbarui.`);
-    } else {
-      const createdId = onCreatePreset({
-        name: trimmed,
-        muscleGroups,
-        exercises: exercisesDraft,
-      });
-      setEditingPresetId(createdId);
-      setSavedNotice(`Preset baru "${trimmed}" disimpan.`);
+      setConfirmAction('save');
+      return;
     }
+
+    const derivedMuscles = deriveMusclesFromTargets(exercisesDraft);
+    const muscleGroups = derivedMuscles.length > 0 ? derivedMuscles : ['Full Body'];
+    const createdId = onCreatePreset({
+      name: trimmed,
+      muscleGroups,
+      exercises: exercisesDraft,
+    });
+    setEditingPresetId(createdId);
+    setSavedNotice(`Preset baru "${trimmed}" disimpan.`);
     setFeedback(null);
   };
 
-  const handleDelete = () => {
+  const executeDelete = () => {
     if (!selectedPreset || !selectedPreset.isCustom) return;
     const deletedId = selectedPreset.id;
     onDeletePreset(deletedId);
@@ -113,10 +126,17 @@ export function SchedulePresetsTab({
     } else {
       startNewPreset();
     }
+    setConfirmAction(null);
+  };
+
+  const handleDelete = () => {
+    if (!selectedPreset || !selectedPreset.isCustom) return;
+    setConfirmAction('delete');
   };
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
+    <>
+      <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
           Daftar paket ({presets.length})
@@ -223,14 +243,35 @@ export function SchedulePresetsTab({
         </View>
       ) : null}
 
-      <View className="pb-2 pt-4">
-        <Button
-          size="lg"
-          label={selectedPreset ? 'Simpan perubahan preset' : 'Simpan preset baru'}
-          className="rounded-xl"
-          onPress={handleSave}
-        />
-      </View>
-    </ScrollView>
+        <View className="pb-2 pt-4">
+          <Button
+            size="lg"
+            label={selectedPreset ? 'Simpan perubahan preset' : 'Simpan preset baru'}
+            className="rounded-xl"
+            onPress={handleSave}
+          />
+        </View>
+      </ScrollView>
+
+      <ConfirmModal
+        visible={confirmAction !== null}
+        variant={confirmAction === 'delete' ? 'destructive' : 'default'}
+        title={confirmAction === 'delete' ? 'Hapus preset paket?' : 'Simpan perubahan preset?'}
+        description={
+          confirmAction === 'delete'
+            ? `Preset "${selectedPreset?.name ?? ''}" akan dihapus dari daftar paket latihan Anda.`
+            : `Perubahan pada preset "${selectedPreset?.name ?? nameDraft.trim()}" akan disimpan.`
+        }
+        confirmLabel={confirmAction === 'delete' ? 'Ya, Hapus' : 'Ya, Simpan'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction === 'delete') {
+            executeDelete();
+          } else {
+            executeSaveUpdate();
+          }
+        }}
+      />
+    </>
   );
 }

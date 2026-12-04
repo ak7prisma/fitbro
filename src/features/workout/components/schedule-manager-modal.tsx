@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type {
@@ -84,6 +85,7 @@ export function ScheduleManagerModal({
   });
   const [feedback, setFeedback] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
 
   const loadWeekdayIntoEditor = (weekday: WeekdayKey) => {
     setSelectedWeekday(weekday);
@@ -113,12 +115,7 @@ export function ScheduleManagerModal({
     setPackageExercises(cloneExerciseTargets(slot.exercises));
   };
 
-  const handleSaveSchedule = () => {
-    if (!isRestMode && !splitName.trim()) {
-      setFeedback('Nama jadwal latihan wajib diisi.');
-      return;
-    }
-
+  const executeSaveSchedule = () => {
     const derivedMuscles = deriveMusclesFromTargets(packageExercises);
     const resolvedMuscles = isRestMode
       ? ['Recovery']
@@ -133,7 +130,22 @@ export function ScheduleManagerModal({
       exercises: isRestMode ? [] : packageExercises,
     });
     setFeedback(null);
+    setConfirmOverwrite(false);
     setSavedNotice(`Jadwal hari ${getWeekdayLabel(selectedWeekday)} disimpan (berulang mingguan).`);
+  };
+
+  const handleSaveSchedule = () => {
+    if (!isRestMode && !splitName.trim()) {
+      setFeedback('Nama jadwal latihan wajib diisi.');
+      return;
+    }
+
+    if (weeklyTemplate[selectedWeekday]) {
+      setConfirmOverwrite(true);
+      return;
+    }
+
+    executeSaveSchedule();
   };
 
   return (
@@ -345,6 +357,15 @@ export function ScheduleManagerModal({
           onDeletePreset={onDeletePreset}
         />
       )}
+
+      <ConfirmModal
+        visible={confirmOverwrite}
+        title={`Simpan perubahan jadwal ${getWeekdayLabel(selectedWeekday)}?`}
+        description="Perubahan ini akan memperbarui template mingguan dan jadwal mendatang pada hari tersebut."
+        confirmLabel="Ya, Simpan"
+        onCancel={() => setConfirmOverwrite(false)}
+        onConfirm={executeSaveSchedule}
+      />
     </BottomSheetModal>
   );
 }
