@@ -55,12 +55,20 @@ export function Button({
   label,
   textClassName,
   children,
+  disabled,
+  accessibilityState,
   ...props
 }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      className={cn(buttonVariants({ variant, size }), 'active:opacity-80', className)}
+      disabled={disabled}
+      accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled) }}
+      className={cn(
+        buttonVariants({ variant, size }),
+        disabled ? 'opacity-50' : 'active:opacity-80',
+        className
+      )}
       {...props}>
       {children ??
         (label ? (
