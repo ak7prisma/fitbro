@@ -1,57 +1,14 @@
 import {
+  callGeminiJsonWithFallback,
+  formatModelDisplayName,
+  GEMINI_FLASH_FALLBACK_CHAIN,
+  GEMINI_LITE_FALLBACK_CHAIN,
+} from '@/services/ai/geminiFallback';
+import {
   AiChatResponseSchema,
   AiEvaluateResponseSchema,
   FoodEstimateResponseSchema,
 } from '@/services/ai/schemas';
-
-const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-
-async function callGeminiJson(params: {
-  apiKey: string;
-  model: 'gemini-2.5-flash' | 'gemini-2.5-pro';
-  systemInstruction: string;
-  parts: ({ text: string } | { inline_data: { mime_type: string; data: string } })[];
-  responseSchema: Record<string, unknown>;
-}): Promise<unknown> {
-  const url = `${GEMINI_BASE_URL}/${params.model}:generateContent`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': params.apiKey,
-    },
-    body: JSON.stringify({
-      system_instruction: {
-        parts: [{ text: params.systemInstruction }],
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: params.parts,
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        responseMimeType: 'application/json',
-        responseSchema: params.responseSchema,
-      },
-    }),
-  });
-
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Gemini API (${resp.status}): ${errText.slice(0, 240)}`);
-  }
-
-  const json = (await resp.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error('Respons Gemini kosong.');
-  }
-  return JSON.parse(rawText);
-}
 
 const FOOD_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -161,9 +118,9 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
 
-      const raw = await callGeminiJson({
+      const { raw } = await callGeminiJsonWithFallback({
         apiKey,
-        model: 'gemini-2.5-flash',
+        models: GEMINI_LITE_FALLBACK_CHAIN,
         systemInstruction:
           'Kamu adalah asisten estimasi nutrisi FitBro dalam bahasa Indonesia. Analisis foto makanan yang diberikan secara jujur. Nyatakan keterbatasan porsi atau sudut foto pada limitations_note. Jangan mengarang angka di luar tampilan visual.',
         parts: [
@@ -187,12 +144,13 @@ export async function POST(request: Request): Promise<Response> {
     if (action === 'evaluate') {
       const evalType =
         body.evalType === 'weekly' || body.evalType === 'biweekly' ? body.evalType : 'daily';
-      const model = evalType === 'biweekly' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+      const models =
+        evalType === 'biweekly' ? GEMINI_FLASH_FALLBACK_CHAIN : GEMINI_LITE_FALLBACK_CHAIN;
       const metricsJson = JSON.stringify(body.aggregatedMetrics ?? {});
 
-      const raw = await callGeminiJson({
+      const { raw, modelUsed } = await callGeminiJsonWithFallback({
         apiKey,
-        model,
+        models,
         systemInstruction:
           'Kamu adalah analis kebugaran FitBro dalam bahasa Indonesia. ATURAN KETAT: (1) Hanya rujuk angka yang ada di JSON metrik teragregasi; (2) Dilarang mengarang angka atau statistik yang tidak ada; (3) Nyatakan secara jujur jika data kosong/kurang pada data_gaps; (4) next_priorities maksimal 3 poin; (5) Bukan diagnosis medis.',
         parts: [
@@ -207,7 +165,7 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({
         ...parsed,
         next_priorities: parsed.next_priorities.slice(0, 3),
-        model_used: evalType === 'biweekly' ? 'Gemini 2.5 Pro' : 'Gemini 2.5 Flash',
+        model_used: formatModelDisplayName(modelUsed),
       });
     }
 
@@ -217,9 +175,9 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json({ error: 'Pesan tidak boleh kosong.' }, { status: 400 });
       }
       const contextJson = JSON.stringify(body.contextSummary ?? {});
-      const raw = await callGeminiJson({
+      const { raw } = await callGeminiJsonWithFallback({
         apiKey,
-        model: 'gemini-2.5-pro',
+        models: GEMINI_FLASH_FALLBACK_CHAIN,
         systemInstruction:
           'Kamu adalah pelatih AI FitBro berbahasa Indonesia yang ringkas, objektif, dan jujur. ATURAN KETAT: (1) Hanya rujuk data yang diberikan di konteks JSON; (2) Jika data belum ada, katakan secara eksplisit; (3) Bila menyarankan perubahan jadwal latihan (misal menggeser sesi atau menambah rest day), isi suggested_action dengan format tanggal YYYY-MM-DD, tetapi jangan anggap perubahan sudah berlaku karena butuh persetujuan user; (4) Jika ada keluhan nyeri/cedera, sertakan disclaimer non-medis ringan.',
         parts: [

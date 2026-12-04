@@ -116,9 +116,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           periodStart,
           periodEnd,
           isStale: false,
-          modelUsed:
-            gemini.model_used ??
-            (evalType === 'biweekly' ? 'Gemini 2.5 Pro' : 'Gemini 2.5 Flash'),
+          modelUsed: gemini.model_used ?? 'Gemini 3.5 Flash',
           summary: gemini.summary,
           highlights: gemini.highlights,
           concerns: gemini.concerns,

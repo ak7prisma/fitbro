@@ -100,7 +100,7 @@ export function MealPhotoEstimatorCard({
           )}
           <Text className="text-sm font-semibold text-primary-foreground">
             {aiLoading
-              ? 'Menganalisis dengan Gemini 2.5 Flash...'
+              ? 'Menganalisis dengan Gemini Flash...'
               : aiError
                 ? 'Coba Lagi Analisis AI'
                 : 'Analisis dengan AI'}
