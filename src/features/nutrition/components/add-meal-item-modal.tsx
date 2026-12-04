@@ -1,21 +1,25 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, Image as ImageIcon, Info, ScanLine, Trash2, X } from 'lucide-react-native';
+import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Text, View } from 'react-native';
 import { z } from 'zod';
 
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
 import { parseNullableDecimal } from '@/core/utils/format';
 import { requestFoodPhotoEstimate } from '@/services/ai/geminiClient';
 import { Tone } from '@/theme/tokens';
+
+import {
+  MealPhotoEstimatorCard,
+  type MealAiEstimateMeta,
+} from './meal-photo-estimator-card';
 
 const MealFormSchema = z.object({
   foodName: z.string().trim().min(1, 'Nama makanan wajib diisi'),
@@ -41,34 +45,70 @@ type AddMealItemModalProps = {
   onDeleteItem: (itemId: string) => void;
 };
 
+const MACRO_INPUT_ROWS: [
+  {
+    name: 'caloriesText' | 'carbsText';
+    label: string;
+    a11y: string;
+    keyboardType: 'number-pad' | 'decimal-pad';
+  },
+  {
+    name: 'proteinText' | 'fatText';
+    label: string;
+    a11y: string;
+    keyboardType: 'number-pad' | 'decimal-pad';
+  },
+][] = [
+  [
+    {
+      name: 'caloriesText',
+      label: 'Kalori (kcal)',
+      a11y: 'Kalori makanan',
+      keyboardType: 'number-pad',
+    },
+    {
+      name: 'proteinText',
+      label: 'Protein (g)',
+      a11y: 'Protein dalam gram',
+      keyboardType: 'decimal-pad',
+    },
+  ],
+  [
+    {
+      name: 'carbsText',
+      label: 'Karbo (g)',
+      a11y: 'Karbohidrat dalam gram',
+      keyboardType: 'decimal-pad',
+    },
+    {
+      name: 'fatText',
+      label: 'Lemak (g)',
+      a11y: 'Lemak dalam gram',
+      keyboardType: 'decimal-pad',
+    },
+  ],
+];
+
 function AddMealItemContent({
   mealType,
-  mealTitle,
   isReadOnly,
   editingItem,
   onClose,
   onSaveItem,
   onDeleteItem,
-}: Omit<AddMealItemModalProps, 'visible'>) {
-  const insets = useSafeAreaInsets();
+}: Omit<AddMealItemModalProps, 'visible' | 'mealTitle'>) {
   const [mode, setMode] = useState<'manual' | 'photo'>(
     editingItem?.localPhotoUri || editingItem?.isAiEstimated ? 'photo' : 'manual'
   );
   const [localPhotoUri, setLocalPhotoUri] = useState<string | null>(
     editingItem?.localPhotoUri ?? null
   );
-  const [aiPreviewGenerated, setAiPreviewGenerated] = useState(Boolean(editingItem?.isAiEstimated));
+  const [aiPreviewGenerated, setAiPreviewGenerated] = useState(
+    Boolean(editingItem?.isAiEstimated)
+  );
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [aiMeta, setAiMeta] = useState<{
-    confidence: string;
-    rangeLabel: string;
-    limitationsNote: string;
-    baselineCalories: string;
-    baselineProtein: string;
-    baselineCarbs: string;
-    baselineFat: string;
-  } | null>(null);
+  const [aiMeta, setAiMeta] = useState<MealAiEstimateMeta | null>(null);
   const [photoStatusMsg, setPhotoStatusMsg] = useState<string | null>(null);
 
   const {
@@ -104,25 +144,23 @@ function AddMealItemContent({
   const pickAndCompressPhoto = async (source: 'camera' | 'library') => {
     try {
       setPhotoStatusMsg(null);
-      if (source === 'camera') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) {
-          setPhotoStatusMsg('Izin kamera ditolak. Anda tetap dapat memilih dari galeri atau isi manual.');
-          return;
-        }
-      } else {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) {
-          setPhotoStatusMsg('Izin galeri ditolak. Anda tetap dapat mencatat secara manual.');
-          return;
-        }
+      const perm =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setPhotoStatusMsg(
+          source === 'camera'
+            ? 'Izin kamera ditolak. Anda tetap dapat memilih dari galeri atau isi manual.'
+            : 'Izin galeri ditolak. Anda tetap dapat mencatat secara manual.'
+        );
+        return;
       }
 
       const result =
         source === 'camera'
           ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
           : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-
       if (result.canceled || !result.assets[0]) return;
 
       const compressed = await ImageManipulator.manipulateAsync(
@@ -154,8 +192,7 @@ function AddMealItemContent({
       const totalCarb = Number(estimate.items.reduce((s, i) => s + i.carbs_g, 0).toFixed(1));
       const totalFat = Number(estimate.items.reduce((s, i) => s + i.fat_g, 0).toFixed(1));
 
-      const combinedNames = estimate.items.map((i) => i.food_name).join(', ');
-      setValue('foodName', combinedNames || primary.food_name);
+      setValue('foodName', estimate.items.map((i) => i.food_name).join(', ') || primary.food_name);
       setValue('portionLabel', primary.portion_label);
       setValue('caloriesText', String(totalCal));
       setValue('proteinText', String(totalPro));
@@ -192,21 +229,17 @@ function AddMealItemContent({
     const carbsG = parseNullableDecimal(values.carbsText);
     const fatG = parseNullableDecimal(values.fatText);
 
-    if (Number.isNaN(calories)) {
-      setError('caloriesText', { message: 'Harus angka >= 0' });
-      return;
-    }
-    if (Number.isNaN(proteinG)) {
-      setError('proteinText', { message: 'Harus angka >= 0' });
-      return;
-    }
-    if (Number.isNaN(carbsG)) {
-      setError('carbsText', { message: 'Harus angka >= 0' });
-      return;
-    }
-    if (Number.isNaN(fatG)) {
-      setError('fatText', { message: 'Harus angka >= 0' });
-      return;
+    const checks: [keyof MealFormValues, number | null][] = [
+      ['caloriesText', calories],
+      ['proteinText', proteinG],
+      ['carbsText', carbsG],
+      ['fatText', fatG],
+    ];
+    for (const [field, parsed] of checks) {
+      if (Number.isNaN(parsed)) {
+        setError(field, { message: 'Harus angka >= 0' });
+        return;
+      }
     }
 
     const wasCorrected =
@@ -234,308 +267,162 @@ function AddMealItemContent({
   });
 
   return (
-    <View className="flex-1 justify-end bg-black/75">
-      <View
-        style={{ paddingBottom: Math.max(insets.bottom, 20), maxHeight: '92%' }}
-        className="rounded-t-3xl border-t border-border bg-background px-4 pt-4">
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-1">
-            <Text className="text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
-              {mealTitle.toUpperCase()}
-            </Text>
-            <Text className="mt-0.5 text-xl font-bold text-foreground">
-              {isReadOnly
-                ? 'Detail catatan makanan'
-                : editingItem
-                  ? 'Edit catatan makanan'
-                  : 'Tambah catatan makanan'}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tutup modal makanan"
-            onPress={onClose}
-            className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card">
-            <X size={18} color={Tone.foreground} strokeWidth={2} />
-          </Pressable>
-        </View>
+    <>
+      {!editingItem && !isReadOnly ? (
+        <SegmentedControl
+          options={[
+            { value: 'manual', label: 'Input manual' },
+            { value: 'photo', label: 'Foto & AI (Opt-in)' },
+          ]}
+          value={mode}
+          onChange={(value) => setMode(value as 'manual' | 'photo')}
+          className="mt-3"
+          accessibilityLabel="Mode pencatatan makanan"
+        />
+      ) : null}
 
-        {!editingItem && !isReadOnly ? (
-          <SegmentedControl
-            options={[
-              { value: 'manual', label: 'Input manual' },
-              { value: 'photo', label: 'Foto & AI (Opt-in)' },
-            ]}
-            value={mode}
-            onChange={(value) => setMode(value as 'manual' | 'photo')}
-            className="mt-4"
-            accessibilityLabel="Mode pencatatan makanan"
+      <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
+        {mode === 'photo' ? (
+          <MealPhotoEstimatorCard
+            localPhotoUri={localPhotoUri}
+            isReadOnly={isReadOnly}
+            photoStatusMsg={photoStatusMsg}
+            aiLoading={aiLoading}
+            aiError={aiError}
+            aiPreviewGenerated={aiPreviewGenerated}
+            aiMeta={aiMeta}
+            onPickPhoto={(src) => void pickAndCompressPhoto(src)}
+            onRequestAiPreview={() => void handleRequestAiPreview()}
           />
         ) : null}
 
-        <ScrollView showsVerticalScrollIndicator={false} className="mt-4">
-          {mode === 'photo' ? (
-            <Card className="mb-4 p-4">
-              {localPhotoUri ? (
-                <Image
-                  source={{ uri: localPhotoUri }}
-                  className="h-36 w-full rounded-xl border border-border"
-                  resizeMode="cover"
-                  accessibilityLabel="Pratinjau foto makanan"
+        <View className="gap-3 pb-4">
+          <View>
+            <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">
+              Nama makanan
+            </Text>
+            <Controller
+              control={control}
+              name="foodName"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  editable={!isReadOnly}
+                  value={value}
+                  onChangeText={onChange}
+                  placeholder="Mis. Nasi uduk & telur dadar"
+                  accessibilityLabel="Nama makanan"
                 />
-              ) : (
-                <View className="items-center rounded-xl border border-dashed border-border bg-secondary/35 py-5">
-                  <Camera size={24} color={Tone.mutedForeground} strokeWidth={2} />
-                  <Text className="mt-2 text-xs text-muted-foreground">
-                    Foto makanan disimpan lokal sebelum dianalisis AI
-                  </Text>
-                </View>
               )}
-
-              {!isReadOnly ? (
-                <View className="mt-3 flex-row gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 rounded-xl"
-                    onPress={() => pickAndCompressPhoto('camera')}>
-                    <Camera size={14} color={Tone.foreground} strokeWidth={2} />
-                    <Text className="text-xs font-semibold text-foreground">Kamera</Text>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 rounded-xl"
-                    onPress={() => pickAndCompressPhoto('library')}>
-                    <ImageIcon size={14} color={Tone.foreground} strokeWidth={2} />
-                    <Text className="text-xs font-semibold text-foreground">Galeri</Text>
-                  </Button>
-                </View>
-              ) : null}
-
-              {photoStatusMsg ? (
-                <Text className="mt-2 text-2xs text-muted-foreground">{photoStatusMsg}</Text>
-              ) : null}
-
-              {aiError ? (
-                <View className="mt-3 rounded-xl border border-red-500/35 bg-destructive/20 p-3">
-                  <Text className="text-xs text-red-300">{aiError}</Text>
-                </View>
-              ) : null}
-
-              {!aiPreviewGenerated && !isReadOnly ? (
-                <Button
-                  size="default"
-                  disabled={aiLoading}
-                  className="mt-3 rounded-xl"
-                  onPress={() => void handleRequestAiPreview()}>
-                  {aiLoading ? (
-                    <ActivityIndicator size="small" color={Tone.white} />
-                  ) : (
-                    <ScanLine size={16} color={Tone.white} strokeWidth={2} />
-                  )}
-                  <Text className="text-sm font-semibold text-primary-foreground">
-                    {aiLoading
-                      ? 'Menganalisis dengan Gemini 2.5 Flash...'
-                      : aiError
-                        ? 'Coba Lagi Analisis AI'
-                        : 'Analisis dengan AI'}
-                  </Text>
-                </Button>
-              ) : aiPreviewGenerated ? (
-                <View className="mt-3 rounded-xl border border-primary/35 bg-primary-soft/75 p-3">
-                  <View className="flex-row items-center gap-2">
-                    <ScanLine size={15} color={Tone.primaryLight} strokeWidth={2} />
-                    <Text className="text-xs font-semibold text-foreground">
-                      Estimasi AI: mohon periksa dan sesuaikan
-                    </Text>
-                  </View>
-                  <Text className="mt-1 text-2xs text-muted-foreground">
-                    Rentang {aiMeta?.rangeLabel ?? 'estimasi'} · Keyakinan:{' '}
-                    {aiMeta?.confidence ?? 'Sedang'}
-                  </Text>
-                  <View className="mt-2 flex-row items-center gap-1.5">
-                    <Info size={13} color={Tone.primaryLight} strokeWidth={2} />
-                    <Text className="flex-1 text-2xs text-muted-foreground">
-                      {aiMeta?.limitationsNote ??
-                        'Porsi dan angka kalori dapat dikoreksi sebelum disimpan.'}
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
-            </Card>
-          ) : null}
-
-          <View className="gap-3 pb-4">
-            <View>
-              <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">
-                Nama makanan
-              </Text>
-              <Controller
-                control={control}
-                name="foodName"
-                render={({ field: { value, onChange } }) => (
-                  <Input
-                    editable={!isReadOnly}
-                    value={value}
-                    onChangeText={onChange}
-                    placeholder="Mis. Nasi uduk & telur dadar"
-                    accessibilityLabel="Nama makanan"
-                  />
-                )}
-              />
-              {errors.foodName ? (
-                <Text className="mt-1 text-2xs text-red-400">{errors.foodName.message}</Text>
-              ) : null}
-            </View>
-
-            <View>
-              <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">
-                Porsi (opsional)
-              </Text>
-              <Controller
-                control={control}
-                name="portionLabel"
-                render={({ field: { value, onChange } }) => (
-                  <Input
-                    editable={!isReadOnly}
-                    value={value}
-                    onChangeText={onChange}
-                    placeholder="Mis. 1 piring sedang"
-                    accessibilityLabel="Label porsi makanan"
-                  />
-                )}
-              />
-            </View>
-
-            <View className="flex-row gap-2">
-              <View className="flex-1">
-                <Text className="mb-1.5 text-2xs font-semibold text-muted-foreground">
-                  Kalori (kcal)
-                </Text>
-                <Controller
-                  control={control}
-                  name="caloriesText"
-                  render={({ field: { value, onChange } }) => (
-                    <Input
-                      editable={!isReadOnly}
-                      value={value}
-                      onChangeText={onChange}
-                      keyboardType="number-pad"
-                      placeholder="Kosong"
-                      accessibilityLabel="Kalori makanan"
-                    />
-                  )}
-                />
-                {errors.caloriesText ? (
-                  <Text className="mt-1 text-2xs text-red-400">{errors.caloriesText.message}</Text>
-                ) : null}
-              </View>
-              <View className="flex-1">
-                <Text className="mb-1.5 text-2xs font-semibold text-muted-foreground">
-                  Protein (g)
-                </Text>
-                <Controller
-                  control={control}
-                  name="proteinText"
-                  render={({ field: { value, onChange } }) => (
-                    <Input
-                      editable={!isReadOnly}
-                      value={value}
-                      onChangeText={onChange}
-                      keyboardType="decimal-pad"
-                      placeholder="Kosong"
-                      accessibilityLabel="Protein dalam gram"
-                    />
-                  )}
-                />
-              </View>
-            </View>
-
-            <View className="flex-row gap-2">
-              <View className="flex-1">
-                <Text className="mb-1.5 text-2xs font-semibold text-muted-foreground">
-                  Karbo (g)
-                </Text>
-                <Controller
-                  control={control}
-                  name="carbsText"
-                  render={({ field: { value, onChange } }) => (
-                    <Input
-                      editable={!isReadOnly}
-                      value={value}
-                      onChangeText={onChange}
-                      keyboardType="decimal-pad"
-                      placeholder="Kosong"
-                      accessibilityLabel="Karbohidrat dalam gram"
-                    />
-                  )}
-                />
-              </View>
-              <View className="flex-1">
-                <Text className="mb-1.5 text-2xs font-semibold text-muted-foreground">
-                  Lemak (g)
-                </Text>
-                <Controller
-                  control={control}
-                  name="fatText"
-                  render={({ field: { value, onChange } }) => (
-                    <Input
-                      editable={!isReadOnly}
-                      value={value}
-                      onChangeText={onChange}
-                      keyboardType="decimal-pad"
-                      placeholder="Kosong"
-                      accessibilityLabel="Lemak dalam gram"
-                    />
-                  )}
-                />
-              </View>
-            </View>
+            />
+            {errors.foodName ? (
+              <Text className="mt-1 text-2xs text-red-400">{errors.foodName.message}</Text>
+            ) : null}
           </View>
-        </ScrollView>
 
-        {!isReadOnly ? (
-          <View className="mt-2 flex-row gap-3">
-            {editingItem ? (
-              <Button
-                variant="destructive"
-                size="lg"
-                accessibilityLabel={`Hapus ${editingItem.foodName}`}
-                className="rounded-xl px-4"
-                onPress={() => onDeleteItem(editingItem.id)}>
-                <Trash2 size={18} color={Tone.white} strokeWidth={2} />
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="lg"
-                label="Batal"
-                className="flex-1 rounded-xl"
-                onPress={onClose}
-              />
-            )}
-            <Button
-              size="lg"
-              label="Simpan ke Log"
-              className="flex-1 rounded-xl"
-              onPress={() => void onSubmit()}
+          <View>
+            <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">
+              Porsi (opsional)
+            </Text>
+            <Controller
+              control={control}
+              name="portionLabel"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  editable={!isReadOnly}
+                  value={value}
+                  onChangeText={onChange}
+                  placeholder="Mis. 1 piring sedang"
+                  accessibilityLabel="Label porsi makanan"
+                />
+              )}
             />
           </View>
-        ) : (
-          <Button size="lg" label="Tutup" className="mt-2 rounded-xl" onPress={onClose} />
-        )}
-      </View>
-    </View>
+
+          {MACRO_INPUT_ROWS.map((row, rowIdx) => (
+            <View key={rowIdx} className="flex-row gap-2">
+              {row.map((field) => (
+                <View key={field.name} className="flex-1">
+                  <Text className="mb-1.5 text-2xs font-semibold text-muted-foreground">
+                    {field.label}
+                  </Text>
+                  <Controller
+                    control={control}
+                    name={field.name}
+                    render={({ field: { value, onChange } }) => (
+                      <Input
+                        editable={!isReadOnly}
+                        value={value}
+                        onChangeText={onChange}
+                        keyboardType={field.keyboardType}
+                        placeholder="Kosong"
+                        accessibilityLabel={field.a11y}
+                      />
+                    )}
+                  />
+                  {errors[field.name] ? (
+                    <Text className="mt-1 text-2xs text-red-400">
+                      {errors[field.name]?.message}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+
+      {!isReadOnly ? (
+        <View className="mt-2 flex-row gap-3">
+          {editingItem ? (
+            <Button
+              variant="destructive"
+              size="lg"
+              accessibilityLabel={`Hapus ${editingItem.foodName}`}
+              className="rounded-xl px-4"
+              onPress={() => onDeleteItem(editingItem.id)}>
+              <Trash2 size={18} color={Tone.white} strokeWidth={2} />
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="lg"
+              label="Batal"
+              className="flex-1 rounded-xl"
+              onPress={onClose}
+            />
+          )}
+          <Button
+            size="lg"
+            label="Simpan ke Log"
+            className="flex-1 rounded-xl"
+            onPress={() => void onSubmit()}
+          />
+        </View>
+      ) : (
+        <Button size="lg" label="Tutup" className="mt-2 rounded-xl" onPress={onClose} />
+      )}
+    </>
   );
 }
 
 export function AddMealItemModal({ visible, ...rest }: AddMealItemModalProps) {
+  const modalTitle = rest.isReadOnly
+    ? 'Detail catatan makanan'
+    : rest.editingItem
+      ? 'Edit catatan makanan'
+      : 'Tambah catatan makanan';
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={rest.onClose}>
+    <BottomSheetModal
+      visible={visible}
+      onClose={rest.onClose}
+      title={modalTitle}
+      subtitle={rest.mealTitle.toUpperCase()}
+      closeAccessibilityLabel="Tutup modal makanan"
+      maxHeight="92%">
       {visible ? (
         <AddMealItemContent key={rest.editingItem?.id ?? rest.mealType} {...rest} />
       ) : null}
-    </Modal>
+    </BottomSheetModal>
   );
 }

@@ -1,0 +1,132 @@
+import { Camera, Image as ImageIcon, Info, ScanLine } from 'lucide-react-native';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Tone } from '@/theme/tokens';
+
+export type MealAiEstimateMeta = {
+  confidence: string;
+  rangeLabel: string;
+  limitationsNote: string;
+  baselineCalories: string;
+  baselineProtein: string;
+  baselineCarbs: string;
+  baselineFat: string;
+};
+
+type MealPhotoEstimatorCardProps = {
+  localPhotoUri: string | null;
+  isReadOnly: boolean;
+  photoStatusMsg: string | null;
+  aiLoading: boolean;
+  aiError: string | null;
+  aiPreviewGenerated: boolean;
+  aiMeta: MealAiEstimateMeta | null;
+  onPickPhoto: (source: 'camera' | 'library') => void;
+  onRequestAiPreview: () => void;
+};
+
+export function MealPhotoEstimatorCard({
+  localPhotoUri,
+  isReadOnly,
+  photoStatusMsg,
+  aiLoading,
+  aiError,
+  aiPreviewGenerated,
+  aiMeta,
+  onPickPhoto,
+  onRequestAiPreview,
+}: MealPhotoEstimatorCardProps) {
+  return (
+    <Card className="mb-4 p-4">
+      {localPhotoUri ? (
+        <Image
+          source={{ uri: localPhotoUri }}
+          className="h-36 w-full rounded-xl border border-border"
+          resizeMode="cover"
+          accessibilityLabel="Pratinjau foto makanan"
+        />
+      ) : (
+        <View className="items-center rounded-xl border border-dashed border-border bg-secondary/35 py-5">
+          <Camera size={24} color={Tone.mutedForeground} strokeWidth={2} />
+          <Text className="mt-2 text-xs text-muted-foreground">
+            Foto makanan disimpan lokal sebelum dianalisis AI
+          </Text>
+        </View>
+      )}
+
+      {!isReadOnly ? (
+        <View className="mt-3 flex-row gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 rounded-xl"
+            onPress={() => onPickPhoto('camera')}>
+            <Camera size={14} color={Tone.foreground} strokeWidth={2} />
+            <Text className="text-xs font-semibold text-foreground">Kamera</Text>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 rounded-xl"
+            onPress={() => onPickPhoto('library')}>
+            <ImageIcon size={14} color={Tone.foreground} strokeWidth={2} />
+            <Text className="text-xs font-semibold text-foreground">Galeri</Text>
+          </Button>
+        </View>
+      ) : null}
+
+      {photoStatusMsg ? (
+        <Text className="mt-2 text-2xs text-muted-foreground">{photoStatusMsg}</Text>
+      ) : null}
+
+      {aiError ? (
+        <View className="mt-3 rounded-xl border border-red-500/35 bg-destructive/20 p-3">
+          <Text className="text-xs text-red-300">{aiError}</Text>
+        </View>
+      ) : null}
+
+      {!aiPreviewGenerated && !isReadOnly ? (
+        <Button
+          size="default"
+          disabled={aiLoading}
+          className="mt-3 rounded-xl"
+          onPress={onRequestAiPreview}>
+          {aiLoading ? (
+            <ActivityIndicator size="small" color={Tone.white} />
+          ) : (
+            <ScanLine size={16} color={Tone.white} strokeWidth={2} />
+          )}
+          <Text className="text-sm font-semibold text-primary-foreground">
+            {aiLoading
+              ? 'Menganalisis dengan Gemini 2.5 Flash...'
+              : aiError
+                ? 'Coba Lagi Analisis AI'
+                : 'Analisis dengan AI'}
+          </Text>
+        </Button>
+      ) : aiPreviewGenerated ? (
+        <View className="mt-3 rounded-xl border border-primary/35 bg-primary-soft/75 p-3">
+          <View className="flex-row items-center gap-2">
+            <ScanLine size={15} color={Tone.primaryLight} strokeWidth={2} />
+            <Text className="text-xs font-semibold text-foreground">
+              Estimasi AI: mohon periksa dan sesuaikan
+            </Text>
+          </View>
+          <Text className="mt-1 text-2xs text-muted-foreground">
+            Rentang {aiMeta?.rangeLabel ?? 'estimasi'} · Keyakinan:{' '}
+            {aiMeta?.confidence ?? 'Sedang'}
+          </Text>
+          <View className="mt-2 flex-row items-center gap-1.5">
+            <Info size={13} color={Tone.primaryLight} strokeWidth={2} />
+            <Text className="flex-1 text-2xs text-muted-foreground">
+              {aiMeta?.limitationsNote ??
+                'Porsi dan angka kalori dapat dikoreksi sebelum disimpan.'}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
