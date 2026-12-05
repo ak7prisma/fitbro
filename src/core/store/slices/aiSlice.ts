@@ -1,5 +1,6 @@
 import { requestAiChat, requestAiEvaluation } from '@/services/ai/geminiClient';
 
+import { evaluateUserBioMetrics } from '../../engine/aggregators';
 import {
   syncAiEvaluationToCloud,
   syncChatMessageToCloud,
@@ -28,6 +29,23 @@ function upsertEvalList(list: AiEvaluationRecord[], updatedEval: AiEvaluationRec
   return hasType
     ? list.map((ev) => (ev.evalType === updatedEval.evalType ? updatedEval : ev))
     : [...list, updatedEval];
+}
+
+function buildEffectiveBioSummary(
+  state: Pick<ReturnType<SliceContext['get']>, 'bodyMetrics' | 'selectedDate' | 'profile'>
+) {
+  const latestLoggedWeight =
+    state.bodyMetrics[state.selectedDate]?.weightKg ??
+    Object.entries(state.bodyMetrics)
+      .filter(([, m]) => m.weightKg !== null)
+      .sort(([a], [b]) => b.localeCompare(a))[0]?.[1].weightKg ??
+    null;
+
+  return evaluateUserBioMetrics({
+    weightKg: latestLoggedWeight ?? state.profile.weightKg,
+    heightCm: state.profile.heightCm,
+    ageYears: state.profile.ageYears,
+  });
 }
 
 export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice {
@@ -96,6 +114,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           periodEnd,
           aggregatedMetrics: {
             targets: state.targets,
+            userBio: buildEffectiveBioSummary(state),
             nutrition: {
               totalCalories: snap.totalCalories,
               totalProtein: snap.totalProtein,
@@ -203,6 +222,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           contextSummary: {
             todayDate: state.todayDate,
             selectedDate: state.selectedDate,
+            userBio: buildEffectiveBioSummary(state),
             targets: state.targets,
             todayNutrition: { calories: todayCalories, proteinG: todayProtein, waterMl: todayWater },
             recentRecovery: state.recoveryLogs[state.selectedDate] ?? null,
