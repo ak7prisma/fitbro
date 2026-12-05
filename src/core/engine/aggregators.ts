@@ -138,3 +138,89 @@ export function computeBiweeklyDelta(
     workingSetsDelta: weekB.workingSets - weekA.workingSets,
   };
 }
+
+export type BmiCategory = 'Underweight' | 'Normal' | 'Overweight' | 'Obesitas';
+
+export type UserBioMetricsSummary = {
+  weightKg: number | null;
+  heightCm: number | null;
+  ageYears: number | null;
+  bmi: number | null;
+  bmiCategory: BmiCategory | null;
+  estimatedProteinMinG: number | null;
+  estimatedProteinMaxG: number | null;
+  estimatedBmrKcal: number | null;
+  completedFields: number;
+  totalFields: number;
+  isCompleteForAnalysis: boolean;
+  missingFields: string[];
+};
+
+/**
+ * Deterministic bio-metric summary for analytics and AI prompt context.
+ * Strictly ignores NULL values and computes ranges transparently.
+ */
+export function evaluateUserBioMetrics(input: {
+  weightKg: number | null | undefined;
+  heightCm: number | null | undefined;
+  ageYears: number | null | undefined;
+}): UserBioMetricsSummary {
+  const weightKg =
+    typeof input.weightKg === 'number' && Number.isFinite(input.weightKg) && input.weightKg > 0
+      ? Number(input.weightKg.toFixed(1))
+      : null;
+  const heightCm =
+    typeof input.heightCm === 'number' && Number.isFinite(input.heightCm) && input.heightCm > 0
+      ? Number(input.heightCm.toFixed(1))
+      : null;
+  const ageYears =
+    typeof input.ageYears === 'number' && Number.isFinite(input.ageYears) && input.ageYears > 0
+      ? Math.round(input.ageYears)
+      : null;
+
+  const missingFields: string[] = [];
+  if (weightKg === null) missingFields.push('Berat badan');
+  if (heightCm === null) missingFields.push('Tinggi badan');
+  if (ageYears === null) missingFields.push('Umur');
+
+  let bmi: number | null = null;
+  let bmiCategory: BmiCategory | null = null;
+  if (weightKg !== null && heightCm !== null) {
+    const heightM = heightCm / 100;
+    bmi = Number((weightKg / (heightM * heightM)).toFixed(1));
+    bmiCategory =
+      bmi < 18.5
+        ? 'Underweight'
+        : bmi < 25
+          ? 'Normal'
+          : bmi < 30
+            ? 'Overweight'
+            : 'Obesitas';
+  }
+
+  const estimatedProteinMinG = weightKg !== null ? Math.round(weightKg * 1.6) : null;
+  const estimatedProteinMaxG = weightKg !== null ? Math.round(weightKg * 2.2) : null;
+
+  // Neutral Mifflin-St Jeor midpoint across biological profiles when sex is unspecified.
+  const estimatedBmrKcal =
+    weightKg !== null && heightCm !== null && ageYears !== null
+      ? Math.round(10 * weightKg + 6.25 * heightCm - 5 * ageYears - 78)
+      : null;
+
+  const completedFields = 3 - missingFields.length;
+
+  return {
+    weightKg,
+    heightCm,
+    ageYears,
+    bmi,
+    bmiCategory,
+    estimatedProteinMinG,
+    estimatedProteinMaxG,
+    estimatedBmrKcal,
+    completedFields,
+    totalFields: 3,
+    isCompleteForAnalysis: missingFields.length === 0,
+    missingFields,
+  };
+}

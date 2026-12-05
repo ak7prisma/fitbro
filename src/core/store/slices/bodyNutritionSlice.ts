@@ -3,6 +3,7 @@ import {
   syncBodyMetricsToCloud,
   syncHydrationToCloud,
   syncMealItemToCloud,
+  syncProfileTargetsToCloud,
   syncSoftDeleteMealItemToCloud,
 } from '../../sync/supabaseSync';
 import { generateUuid } from '../../utils/uuid';
@@ -42,6 +43,10 @@ export function createBodyNutritionSlice({
 
       set((state) => ({
         bodyMetrics: { ...state.bodyMetrics, [localDate]: nextBody },
+        profile:
+          payload.weightKg !== null && localDate >= state.todayDate
+            ? { ...state.profile, weightKg: payload.weightKg }
+            : state.profile,
         dailyModules: buildUpdatedDailyModuleMap(state, localDate, {
           bodyStatus: status,
           bodyUpdatedAt: now,
@@ -49,7 +54,13 @@ export function createBodyNutritionSlice({
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() => syncBodyMetricsToCloud(localDate, nextBody, status));
+      runCloudSync(async () => {
+        const bodyRes = await syncBodyMetricsToCloud(localDate, nextBody, status);
+        if (bodyRes.ok && payload.weightKg !== null && localDate >= get().todayDate) {
+          await syncProfileTargetsToCloud(get().profile, get().targets);
+        }
+        return bodyRes;
+      });
       return { ok: true };
     },
 

@@ -24,7 +24,13 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
       if (patch.displayName) {
         void updateAuthDisplayName(patch.displayName);
       }
-      if (patch.weightUnit || patch.weekStartDay) {
+      if (
+        patch.weightUnit !== undefined ||
+        patch.weekStartDay !== undefined ||
+        patch.weightKg !== undefined ||
+        patch.heightCm !== undefined ||
+        patch.ageYears !== undefined
+      ) {
         const { profile, targets } = get();
         runCloudSync(() => syncProfileTargetsToCloud(profile, targets));
       }

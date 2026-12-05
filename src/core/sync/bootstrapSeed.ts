@@ -110,6 +110,9 @@ export async function seedStarterCloudUser(
         email: authProfile?.email ?? 'nama@email.com',
         weightUnit: 'kg',
         weekStartDay: 'Senin',
+        weightKg: null,
+        heightCm: null,
+        ageYears: null,
       },
       targets: {
         targetCalories: 2400,

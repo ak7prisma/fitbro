@@ -5,6 +5,7 @@ import {
   computeBiweeklyDelta,
   detectSessionPrs,
   estimateOneRepMaxEpley,
+  evaluateUserBioMetrics,
 } from '../aggregators';
 import { evaluateProgressiveOverload } from '../progressiveOverload';
 
@@ -179,5 +180,21 @@ describe('Progressive overload rule engine', () => {
 
     expect(rec.decision).toBe('deload_check');
     expect(rec.suggestedWeightKg).toBe(90);
+  });
+
+  it('computes BMI, protein guidance, and neutral BMR from non-null user bio fields', () => {
+    const partial = evaluateUserBioMetrics({ weightKg: 70, heightCm: null, ageYears: null });
+    expect(partial.completedFields).toBe(1);
+    expect(partial.isCompleteForAnalysis).toBe(false);
+    expect(partial.missingFields).toEqual(['Tinggi badan', 'Umur']);
+    expect(partial.bmi).toBeNull();
+    expect(partial.estimatedProteinMinG).toBe(112);
+    expect(partial.estimatedProteinMaxG).toBe(154);
+
+    const full = evaluateUserBioMetrics({ weightKg: 72, heightCm: 175, ageYears: 25 });
+    expect(full.isCompleteForAnalysis).toBe(true);
+    expect(full.bmi).toBe(23.5);
+    expect(full.bmiCategory).toBe('Normal');
+    expect(full.estimatedBmrKcal).toBe(1611);
   });
 });

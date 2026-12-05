@@ -12,6 +12,9 @@ export async function syncProfileTargetsToCloud(
       .update({
         weight_unit: profile.weightUnit,
         week_start_day: profile.weekStartDay === 'Minggu' ? 0 : 1,
+        weight_kg: profile.weightKg,
+        height_cm: profile.heightCm,
+        age_years: profile.ageYears,
         target_calories: targets.targetCalories,
         target_protein_g: targets.targetProteinG,
         target_carbs_g: targets.targetCarbsG,
