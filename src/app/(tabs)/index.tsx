@@ -12,6 +12,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatusBanner } from '@/components/ui/status-banner';
+import { evaluateUserBioMetrics } from '@/core/engine/aggregators';
 import type { SyncStatusType } from '@/core/store/seedData';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import {
@@ -94,6 +95,7 @@ export default function TodayScreen() {
   const bootstrapCloudSync = useFitBroStore((s) => s.bootstrapCloudSync);
 
   const targets = useFitBroStore((s) => s.targets);
+  const profile = useFitBroStore((s) => s.profile);
   const dailyModules = useFitBroStore((s) => s.dailyModules);
   const bodyMetrics = useFitBroStore((s) => s.bodyMetrics);
   const mealItems = useFitBroStore((s) => s.mealItems);
@@ -131,7 +133,19 @@ export default function TodayScreen() {
     () => buildVolumeByRange(workoutSets, todayDate),
     [todayDate, workoutSets]
   );
-  const weightSummary = useMemo(() => buildWeightSummary(bodyMetrics), [bodyMetrics]);
+  const weightSummary = useMemo(
+    () => buildWeightSummary(bodyMetrics, profile.weightKg),
+    [bodyMetrics, profile.weightKg]
+  );
+  const bioSummary = useMemo(
+    () =>
+      evaluateUserBioMetrics({
+        weightKg: weightSummary.currentKg > 0 ? weightSummary.currentKg : profile.weightKg,
+        heightCm: profile.heightCm,
+        ageYears: profile.ageYears,
+      }),
+    [profile.ageYears, profile.heightCm, profile.weightKg, weightSummary.currentKg]
+  );
   const averagesSummary = useMemo(
     () => buildAveragesSummary({ mealItems, recoveryLogs, targets }),
     [mealItems, recoveryLogs, targets]
@@ -225,6 +239,7 @@ export default function TodayScreen() {
           volume={volumeByRange}
           weight={weightSummary}
           averages={averagesSummary}
+          bioSummary={bioSummary}
           latestPr={latestPr}
           overloadPreview={overloadPreview}
           weekLabel={formatWeekRange(selectedDateObj)}

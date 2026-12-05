@@ -84,17 +84,21 @@ export function buildVolumeByRange(workoutSets: WorkoutSetRecord[], todayDate: s
   };
 }
 
-export function buildWeightSummary(bodyMetrics: Record<string, BodyMetricsRecord>) {
+export function buildWeightSummary(
+  bodyMetrics: Record<string, BodyMetricsRecord>,
+  profileWeightKg: number | null = null
+) {
   const entries = Object.entries(bodyMetrics)
     .filter(([, value]) => value.weightKg !== null)
     .sort(([a], [b]) => a.localeCompare(b));
   const series = entries.map(([, value]) => value.weightKg as number);
-  const currentKg = series.length > 0 ? series[series.length - 1] : 0;
+  const latestLogged = series.length > 0 ? series[series.length - 1] : null;
+  const currentKg = latestLogged ?? profileWeightKg ?? 0;
   const firstKg = series.length > 0 ? series[0] : currentKg;
   return {
     currentKg,
     changeKg: Number((currentKg - firstKg).toFixed(1)),
-    series: series.length > 0 ? series : [0],
+    series: series.length > 0 ? series : currentKg > 0 ? [currentKg] : [0],
   };
 }
 

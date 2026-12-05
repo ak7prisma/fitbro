@@ -13,6 +13,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { SegmentedControl } from '@/components/ui/segmented';
+import type { UserBioMetricsSummary } from '@/core/engine/aggregators';
 import type { ProgressiveOverloadRecommendation } from '@/core/engine/progressiveOverload';
 import { formatDuration } from '@/core/utils/date';
 import { formatDecimal, formatThousands } from '@/core/utils/format';
@@ -34,6 +35,7 @@ type AnalyticsProps = {
     calorieAvg: number | null;
     calorieTarget: number;
   };
+  bioSummary: UserBioMetricsSummary;
   latestPr: {
     exercise: string;
     weightKg: number;
@@ -66,6 +68,7 @@ export function AnalyticsSection({
   volume,
   weight,
   averages,
+  bioSummary,
   latestPr,
   overloadPreview,
   weekLabel,
@@ -228,6 +231,71 @@ export function AnalyticsSection({
         <Text className="mt-2 text-xs leading-5 text-muted-foreground">
           {overloadPreview.recommendation.rationale}
         </Text>
+      </Card>
+
+      <Card className="mt-3 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1">
+            <Text className="text-sm font-medium text-foreground">Data Fisik & Analisis AI</Text>
+            <Text className="mt-0.5 text-2xs text-muted-foreground">
+              Kelengkapan profil: {bioSummary.completedFields}/{bioSummary.totalFields} metrik inti
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Edit data berat, tinggi, dan umur di Settings"
+            hitSlop={10}
+            onPress={() => router.push('/settings')}
+            className="rounded-full bg-primary/15 px-3 py-1.5 active:opacity-80">
+            <Text className="text-xs font-semibold text-primary-light">
+              {bioSummary.isCompleteForAnalysis ? 'Edit' : 'Lengkapi'}
+            </Text>
+          </Pressable>
+        </View>
+
+        <View className="mt-3 flex-row gap-2">
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">Berat</Text>
+            <Text className="mt-0.5 text-sm font-bold text-foreground">
+              {bioSummary.weightKg !== null ? `${formatDecimal(bioSummary.weightKg)} kg` : '-'}
+            </Text>
+          </View>
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">Tinggi</Text>
+            <Text className="mt-0.5 text-sm font-bold text-foreground">
+              {bioSummary.heightCm !== null ? `${formatDecimal(bioSummary.heightCm, 0)} cm` : '-'}
+            </Text>
+          </View>
+          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
+            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">Umur</Text>
+            <Text className="mt-0.5 text-sm font-bold text-foreground">
+              {bioSummary.ageYears !== null ? `${bioSummary.ageYears} thn` : '-'}
+            </Text>
+          </View>
+        </View>
+
+        {bioSummary.bmi !== null ? (
+          <View className="mt-2.5 flex-row flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/80 bg-secondary/40 px-3 py-2">
+            <Text className="text-xs font-medium text-foreground">
+              BMI {formatDecimal(bioSummary.bmi)} ({bioSummary.bmiCategory})
+            </Text>
+            {bioSummary.estimatedProteinMinG !== null && bioSummary.estimatedProteinMaxG !== null ? (
+              <Text className="text-xs text-muted-foreground">
+                Protein ideal {bioSummary.estimatedProteinMinG}-{bioSummary.estimatedProteinMaxG} g/hari
+              </Text>
+            ) : null}
+            {bioSummary.estimatedBmrKcal !== null ? (
+              <Text className="text-xs text-muted-foreground">
+                Est. BMR {formatThousands(bioSummary.estimatedBmrKcal)} kcal
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <Text className="mt-2.5 text-xs leading-4 text-muted-foreground">
+            Isi berat badan, tinggi badan, dan umur di Profil agar AI dapat menghitung kebutuhan
+            protein, BMI, estimasi BMR, serta rekomendasi latihan yang lebih presisi.
+          </Text>
+        )}
       </Card>
 
       {latestPr ? (
