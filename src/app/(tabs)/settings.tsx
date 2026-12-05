@@ -7,6 +7,7 @@ import {
   DatabaseBackup,
   FileText,
   Info,
+  KeyRound,
   LogOut,
   ShieldCheck,
   SlidersHorizontal,
@@ -28,6 +29,7 @@ import {
   LogoutConfirmModal,
   NotificationsModal,
   ProfileModal,
+  SecurityModal,
   TargetsModal,
   UnitsModal,
 } from '@/features/settings/components/settings-modals';
@@ -74,6 +76,7 @@ export default function SettingsScreen() {
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [isUnitsOpen, setIsUnitsOpen] = useState(false);
   const [isTargetsOpen, setIsTargetsOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
@@ -169,7 +172,14 @@ export default function SettingsScreen() {
             <View className="flex-1">
               <Text className="text-lg font-bold text-foreground">{profile.displayName}</Text>
               <Text className="mt-0.5 text-xs text-muted-foreground">{profile.email}</Text>
-              <Text className="mt-1.5 text-xs font-semibold text-primary-light">Lihat profil</Text>
+              <Text className="mt-1 text-2xs text-muted-foreground">
+                {profile.weightKg !== null || profile.heightCm !== null || profile.ageYears !== null
+                  ? `${profile.weightKg !== null ? `${profile.weightKg} kg` : '- kg'} · ${profile.heightCm !== null ? `${profile.heightCm} cm` : '- cm'} · ${profile.ageYears !== null ? `${profile.ageYears} thn` : '- thn'}`
+                  : 'Lengkapi berat, tinggi & umur untuk analisis AI'}
+              </Text>
+              <Text className="mt-1 text-xs font-semibold text-primary-light">
+                Edit data diri & info analisis
+              </Text>
             </View>
 
             <ChevronRight size={18} color={Tone.mutedForeground} strokeWidth={2} />
@@ -180,6 +190,12 @@ export default function SettingsScreen() {
           PREFERENSI
         </Text>
         <Card className="mt-2.5 px-4 py-1">
+          <SettingsRow
+            icon={KeyRound}
+            label="Security"
+            onPress={() => setIsSecurityOpen(true)}
+          />
+          <Separator className="bg-border/80" />
           <SettingsRow
             icon={Target}
             label="Target harian"
@@ -230,6 +246,12 @@ export default function SettingsScreen() {
             label="Terms & Conditions"
             onPress={() => setInfoTopic('terms')}
           />
+          <Separator className="bg-border/80" />
+          <SettingsRow
+            icon={KeyRound}
+            label="Security"
+            onPress={() => setIsSecurityOpen(true)}
+          />
         </Card>
 
         <Pressable
@@ -246,11 +268,34 @@ export default function SettingsScreen() {
 
       <ProfileModal
         visible={isProfileOpen}
-        profile={{ displayName: profile.displayName, email: profile.email }}
+        profile={{
+          displayName: profile.displayName,
+          email: profile.email,
+          weightKg: profile.weightKg,
+          heightCm: profile.heightCm,
+          ageYears: profile.ageYears,
+        }}
         onClose={() => setIsProfileOpen(false)}
         onSave={(next) => {
           updateProfile(next);
           setIsProfileOpen(false);
+          setStatusBanner('Profil dan data fisik berhasil diperbarui.');
+        }}
+      />
+
+      <SecurityModal
+        visible={isSecurityOpen}
+        profile={{
+          displayName: profile.displayName,
+          email: profile.email,
+          weightKg: profile.weightKg,
+          heightCm: profile.heightCm,
+          ageYears: profile.ageYears,
+        }}
+        onClose={() => setIsSecurityOpen(false)}
+        onSave={(next) => {
+          updateProfile(next);
+          setStatusBanner('Info akun berhasil diperbarui.');
         }}
       />
 

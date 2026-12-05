@@ -10,24 +10,36 @@ import type { InfoModalTopic } from '../settings.types';
 
 const INFO_CONTENT: Record<InfoModalTopic, { title: string; body: string[] }> = {
   about: {
-    title: 'About FitBro',
+    title: 'About Fitbro',
     body: [
-      'FitBro v1.0 adalah aplikasi pencatat gym, nutrisi, postur, dan recovery berbasis offline-first untuk Android.',
-      'Perhitungan kalori, volume set, personal record, dan progressive overload dijalankan secara deterministik di perangkat.',
+      'Fitbro adalah aplikasi yang dirancang untuk membantu pengguna dalam menjalani dan memantau perjalanan kebugaran mereka. Melalui satu aplikasi, pengguna dapat mencatat aktivitas gym, memantau nutrisi, melihat perkembangan tubuh, serta memperhatikan kualitas tidur dan pemulihan.',
+      'Fitbro juga dilengkapi dengan AI Assistant yang membantu memberikan estimasi nutrisi, mengevaluasi hasil latihan, dan memberikan rekomendasi berdasarkan data aktivitas pengguna.',
+      'Dengan Fitbro, proses menjaga kebugaran menjadi lebih terarah, terorganisir, dan mudah dipantau. Kami percaya bahwa setiap progres memiliki arti, dan Fitbro hadir untuk membantu kamu memahami setiap langkah dalam perjalanan tersebut.',
     ],
   },
   privacy: {
     title: 'Privacy Policy',
     body: [
-      'Data log harian Anda disimpan secara lokal di perangkat dan disinkronkan ke akun privat Anda.',
-      'Foto makanan hanya dikirim untuk estimasi AI ketika Anda menekan tombol analisis secara eksplisit.',
+      'Fitbro menghargai privasi dan keamanan data setiap penggunanya. Kebijakan ini menjelaskan bagaimana informasi digunakan dan dikelola selama kamu menggunakan aplikasi Fitbro.',
+      '1. Data yang Dikumpulkan\nFitbro dapat menyimpan informasi yang kamu masukkan, seperti berat badan, aktivitas latihan, riwayat nutrisi, foto makanan, kualitas tidur, hidrasi, dan catatan perkembangan tubuh.',
+      '2. Penggunaan Data\nData yang tersimpan digunakan untuk menampilkan riwayat aktivitas, menghitung perkembangan, memberikan evaluasi, serta membantu AI Assistant menghasilkan rekomendasi yang sesuai dengan data pengguna.',
+      '3. Foto dan AI Assistant\nFoto makanan hanya dikirim untuk dianalisis ketika pengguna memilih dan mengirimkannya. Hasil analisis AI bersifat estimasi dan dapat diperiksa atau diperbaiki oleh pengguna.',
+      '4. Penyimpanan Data\nFitbro menggunakan penyimpanan lokal dan database cloud untuk mendukung pencatatan serta sinkronisasi data ketika perangkat kembali terhubung ke internet.',
+      '5. Keamanan Data\nKami berupaya menjaga keamanan informasi pengguna melalui pengelolaan akses dan perlindungan data. Namun, tidak ada sistem digital yang dapat menjamin keamanan secara mutlak.',
+      '6. Penghapusan Data\nPengguna dapat mengelola dan menghapus data yang tersimpan melalui fitur yang tersedia di aplikasi.',
+      'Dengan menggunakan Fitbro, kamu memahami bagaimana data digunakan untuk mendukung fitur dan layanan aplikasi.',
     ],
   },
   terms: {
     title: 'Terms & Conditions',
     body: [
-      'FitBro berfungsi sebagai alat bantu pencatatan kebugaran dan nutrisi, bukan pengganti saran atau diagnosis medis profesional.',
-      'Pengguna bertanggung jawab penuh atas penyesuaian beban latihan dan kondisi fisik masing-masing.',
+      '1. Penggunaan Aplikasi\nFitbro dibuat untuk membantu pengguna mencatat dan memantau aktivitas kebugaran, nutrisi, latihan, serta pemulihan tubuh.',
+      '2. Akurasi Informasi\nPengguna bertanggung jawab atas data yang dimasukkan ke dalam aplikasi. Hasil estimasi makanan, kalori, dan rekomendasi AI tidak selalu sepenuhnya akurat.',
+      '3. Rekomendasi AI\nInformasi dan rekomendasi yang diberikan AI hanya bersifat sebagai panduan umum, bukan pengganti saran dari dokter, ahli gizi, atau tenaga profesional.',
+      '4. Tanggung Jawab Pengguna\nPengguna diharapkan menggunakan aplikasi secara bijak dan tidak menjadikan rekomendasi aplikasi sebagai satu-satunya dasar dalam mengambil keputusan terkait kesehatan dan latihan.',
+      '5. Penggunaan yang Wajar\nPengguna tidak diperbolehkan menyalahgunakan fitur aplikasi, mengganggu sistem, atau melakukan tindakan yang dapat merugikan pengguna lain maupun pengelola aplikasi.',
+      '6. Perubahan Ketentuan\nKetentuan penggunaan dapat diperbarui sewaktu-waktu mengikuti perkembangan fitur dan kebutuhan aplikasi.',
+      'Dengan menggunakan Fitbro, kamu menyetujui seluruh ketentuan yang telah dijelaskan di atas.',
     ],
   },
 };

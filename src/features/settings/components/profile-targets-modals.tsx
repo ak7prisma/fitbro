@@ -8,118 +8,10 @@ import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
+import { StatusBanner } from '@/components/ui/status-banner';
 import type { UserTargetsValues } from '@/core/schemas/domain';
 
-import type { SettingsProfile } from '../settings.types';
-
-function ProfileEditContent({
-  profile,
-  onClose,
-  onSave,
-}: {
-  profile: SettingsProfile;
-  onClose: () => void;
-  onSave: (next: SettingsProfile) => void;
-}) {
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [email, setEmail] = useState(profile.email);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const handleSave = () => {
-    if (!displayName.trim()) {
-      setErrorMsg('Nama pengguna tidak boleh kosong.');
-      return;
-    }
-    setErrorMsg(null);
-    setConfirmOpen(true);
-  };
-
-  const executeSave = () => {
-    onSave({
-      displayName: displayName.trim(),
-      email: email.trim() || 'nama@email.com',
-    });
-    setConfirmOpen(false);
-  };
-
-  return (
-    <>
-      <View className="mt-3 gap-3">
-        <View>
-          <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">Nama</Text>
-          <Input
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="Nama Pengguna"
-            accessibilityLabel="Nama pengguna"
-          />
-        </View>
-        <View>
-          <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">Email</Text>
-          <Input
-            value={email}
-            onChangeText={setEmail}
-            placeholder="nama@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            accessibilityLabel="Alamat email"
-          />
-        </View>
-        {errorMsg ? <Text className="text-xs text-red-400">{errorMsg}</Text> : null}
-      </View>
-
-      <View className="mt-5 flex-row gap-3">
-        <Button
-          variant="outline"
-          size="lg"
-          label="Batal"
-          className="flex-1 rounded-xl"
-          onPress={onClose}
-        />
-        <Button
-          size="lg"
-          label="Simpan profil"
-          className="flex-1 rounded-xl"
-          onPress={handleSave}
-        />
-      </View>
-
-      <ConfirmModal
-        visible={confirmOpen}
-        title="Simpan perubahan profil?"
-        description="Nama pengguna dan email lokal akan diperbarui."
-        confirmLabel="Ya, Simpan"
-        onCancel={() => setConfirmOpen(false)}
-        onConfirm={executeSave}
-      />
-    </>
-  );
-}
-
-export function ProfileModal({
-  visible,
-  profile,
-  onClose,
-  onSave,
-}: {
-  visible: boolean;
-  profile: SettingsProfile;
-  onClose: () => void;
-  onSave: (next: SettingsProfile) => void;
-}) {
-  return (
-    <BottomSheetModal
-      visible={visible}
-      onClose={onClose}
-      title="Profil pengguna"
-      closeAccessibilityLabel="Tutup profil">
-      {visible ? (
-        <ProfileEditContent key={profile.displayName} profile={profile} onClose={onClose} onSave={onSave} />
-      ) : null}
-    </BottomSheetModal>
-  );
-}
+export { ProfileModal } from './profile-modal';
 
 const TargetsFormSchema = z.object({
   calories: z.string(),
@@ -220,7 +112,7 @@ function TargetsModalContent({
             </View>
           ))}
         </View>
-        {errorMsg ? <Text className="mb-3 text-xs text-red-400">{errorMsg}</Text> : null}
+        {errorMsg ? <StatusBanner variant="error" message={errorMsg} className="mb-3" /> : null}
       </ScrollView>
 
       <Button

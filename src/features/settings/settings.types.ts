@@ -10,6 +10,9 @@ export type NotificationPreferences = {
 export type SettingsProfile = {
   displayName: string;
   email: string;
+  weightKg: number | null;
+  heightCm: number | null;
+  ageYears: number | null;
 };
 
 export type InfoModalTopic = 'about' | 'privacy' | 'terms';
@@ -17,6 +20,9 @@ export type InfoModalTopic = 'about' | 'privacy' | 'terms';
 export const INITIAL_SETTINGS_PROFILE: SettingsProfile = {
   displayName: 'Nama Pengguna',
   email: 'nama@email.com',
+  weightKg: null,
+  heightCm: null,
+  ageYears: null,
 };
 
 export const INITIAL_NOTIFICATIONS: NotificationPreferences = {
