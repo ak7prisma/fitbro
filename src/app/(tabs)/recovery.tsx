@@ -1,136 +1,34 @@
 import { AlertTriangle, Calendar, Lock, Plus } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
 import {
   formatIndonesianDate,
   formatShortIndonesianDate,
   formatWeekRange,
-  getRollingDateRange,
-  isFutureLocalDate,
-  isWithinEditWindow,
   parseLocalDate,
 } from '@/core/utils/date';
-import { ComplaintsCard } from '@/features/recovery/components/complaints-card';
+import { openHealthConnectSettingsScreen } from '@/features/health/services/healthConnect';
 import { ConsistencyCalendarModal } from '@/features/recovery/components/consistency-calendar-modal';
-import {
-  LogRecoveryModal,
-  type RecoveryFormPayload,
-} from '@/features/recovery/components/log-recovery-modal';
-import { PostureChecklistCard } from '@/features/recovery/components/posture-checklist-card';
-import { ReadinessHeroCard } from '@/features/recovery/components/readiness-hero-card';
+import { HealthConnectCard } from '@/features/recovery/components/health-connect-card';
+import { LogRecoveryModal } from '@/features/recovery/components/log-recovery-modal';
 import { RecoveryKpiRow } from '@/features/recovery/components/recovery-kpi-row';
 import { SleepWeekCard } from '@/features/recovery/components/sleep-week-card';
-import type { ComplaintEntry } from '@/features/recovery/recovery.sample';
-import {
-  buildReadinessSummary,
-  buildRecoveryWeekEntries,
-  computeRecoveryAverages,
-  deriveReadinessLabel,
-  detectDeloadAlert,
-} from '@/features/recovery/services/recoveryStats';
-import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
+import { useRecoveryScreen } from '@/features/recovery/hooks/useRecoveryScreen';
+import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { Tone } from '@/theme/tokens';
 
 export default function RecoveryScreen() {
   const insets = useSafeAreaInsets();
-  const [isLogModalOpen, setIsLogModalOpen] = useState(false);
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-
-  const todayDate = useFitBroStore((s) => s.todayDate);
-  const selectedDate = useFitBroStore((s) => s.selectedDate);
-  const setSelectedDate = useFitBroStore((s) => s.setSelectedDate);
+  const { state, actions } = useRecoveryScreen();
+  
+  // Need targets and dailyModules for modals
   const targets = useFitBroStore((s) => s.targets);
   const dailyModules = useFitBroStore((s) => s.dailyModules);
-  const recoveryLogs = useFitBroStore((s) => s.recoveryLogs);
   const workoutSchedules = useFitBroStore((s) => s.workoutSchedules);
   const weeklyTemplate = useFitBroStore((s) => s.weeklyTemplate);
-  const postureRoutines = useFitBroStore((s) => s.postureRoutines);
-  const postureLogs = useFitBroStore((s) => s.postureLogs);
-  const complaints = useFitBroStore((s) => s.complaints);
-
-  const saveRecoveryLog = useFitBroStore((s) => s.saveRecoveryLog);
-  const toggleTodayRestFlag = useFitBroStore((s) => s.toggleTodayRestFlag);
-  const togglePostureRoutine = useFitBroStore((s) => s.togglePostureRoutine);
-  const savePostureComplaint = useFitBroStore((s) => s.savePostureComplaint);
-
-  const isReadOnly =
-    isFutureLocalDate(selectedDate, todayDate) || !isWithinEditWindow(selectedDate, todayDate);
-
-  const weekDates = useMemo(() => getRollingDateRange(todayDate, 7), [todayDate]);
-  const weekEntries = useMemo(
-    () =>
-      buildRecoveryWeekEntries({
-        weekDates,
-        todayDate,
-        targetSleepMin: targets.targetSleepMin,
-        recoveryLogs,
-        workoutSchedules,
-        weeklyTemplate,
-      }),
-    [recoveryLogs, targets.targetSleepMin, todayDate, weekDates, weeklyTemplate, workoutSchedules]
-  );
-
-  const selectedRec = useMemo(
-    () =>
-      recoveryLogs[selectedDate] ?? {
-        sleepMinutes: null,
-        sleepQuality: null,
-        energy: null,
-        fatigue: null,
-        isRestDay: false,
-        notes: null,
-      },
-    [recoveryLogs, selectedDate]
-  );
-
-  const averages = useMemo(() => computeRecoveryAverages(weekEntries), [weekEntries]);
-  const restDaysCount = useMemo(
-    () => weekEntries.filter((entry) => entry.trainingType === 'rest').length,
-    [weekEntries]
-  );
-  const plannedRestCount = useMemo(
-    () =>
-      weekDates.filter(
-        (d) => resolveScheduleForDate(d, workoutSchedules, weeklyTemplate)?.dayType === 'rest'
-      ).length || 2,
-    [weekDates, weeklyTemplate, workoutSchedules]
-  );
-  const deloadAlert = useMemo(
-    () => detectDeloadAlert(weekEntries, targets.targetSleepMin),
-    [targets.targetSleepMin, weekEntries]
-  );
-
-  const currentPosture = postureLogs[selectedDate] ?? {
-    completedRoutineIds: [],
-    complaintNotes: null,
-  };
-  const complaintItems: ComplaintEntry[] = useMemo(
-    () =>
-      complaints.slice(0, 5).map((c) => ({
-        id: c.id,
-        title: c.title,
-        source: c.source,
-        dateLabel: formatShortIndonesianDate(c.localDate, false),
-      })),
-    [complaints]
-  );
-
-  const handleSaveRecovery = (payload: RecoveryFormPayload) => {
-    saveRecoveryLog(selectedDate, {
-      sleepMinutes: payload.sleepMinutes,
-      sleepQuality: payload.sleepQuality,
-      energy: payload.energy,
-      fatigue: payload.fatigue,
-      isRestDay: payload.isRestDay,
-      notes: payload.complaintNote || null,
-    });
-    setIsLogModalOpen(false);
-  };
 
   return (
     <View className="flex-1 bg-background">
@@ -145,20 +43,20 @@ export default function RecoveryScreen() {
           <View className="flex-1">
             <Text className="text-3xl font-bold tracking-tight text-foreground">Recovery</Text>
             <Text className="mt-1 text-sm text-muted-foreground">
-              {formatIndonesianDate(parseLocalDate(selectedDate))}
+              {formatIndonesianDate(parseLocalDate(state.selectedDate))}
             </Text>
           </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Buka kalender konsistensi"
-            onPress={() => setIsCalendarOpen(true)}
+            onPress={() => actions.setIsCalendarOpen(true)}
             className="min-h-[44px] flex-row items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 active:opacity-80">
             <Calendar size={16} color={Tone.foreground} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">Kalender</Text>
           </Pressable>
         </View>
 
-        {isReadOnly ? (
+        {state.isReadOnly ? (
           <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-border bg-secondary/50 px-3.5 py-2.5">
             <Lock size={15} color={Tone.mutedForeground} strokeWidth={2} />
             <Text className="flex-1 text-xs text-muted-foreground">
@@ -167,38 +65,37 @@ export default function RecoveryScreen() {
           </View>
         ) : null}
 
-        <ReadinessHeroCard
-          statusLabel={deriveReadinessLabel(
-            selectedRec.sleepMinutes,
-            selectedRec.fatigue,
-            selectedRec.energy
-          )}
-          summaryText={buildReadinessSummary(selectedRec.sleepMinutes, selectedRec.fatigue)}
-          sleepMinutes={selectedRec.sleepMinutes}
-          fatigue={selectedRec.fatigue}
-          energy={selectedRec.energy}
-          footnote="Dihitung otomatis dari data kamu, bukan AI."
+        <HealthConnectCard
+          permissionState={state.healthPermissionState}
+          syncStatus={state.healthSyncStatus}
+          syncError={state.healthSyncError}
+          lastSyncedAt={state.healthLastSyncedAt}
+          metrics={state.selectedHealth}
+          dateLabel={formatShortIndonesianDate(state.selectedDate, false)}
+          onConnect={() => void actions.syncHealthConnect({ interactive: true })}
+          onSyncNow={() => void actions.syncHealthConnect({ interactive: false })}
+          onOpenSettings={openHealthConnectSettingsScreen}
         />
 
         <SleepWeekCard
-          days={weekEntries}
-          weekRangeLabel={formatWeekRange(parseLocalDate(todayDate))}
+          days={state.weekEntries}
+          weekRangeLabel={formatWeekRange(parseLocalDate(state.todayDate))}
         />
 
-        <RecoveryKpiRow averages={averages} targetSleepMinutes={targets.targetSleepMin} />
+        <RecoveryKpiRow averages={state.averages} targetSleepMinutes={targets.targetSleepMin} />
 
-        {deloadAlert?.active ? (
+        {state.deloadAlert?.active ? (
           <Card className="mt-4 border-primary/35 bg-primary-soft/55 p-4">
             <View className="flex-row items-start gap-3">
               <View className="mt-0.5">
                 <AlertTriangle size={18} color={Tone.primaryLight} strokeWidth={2} />
               </View>
               <View className="flex-1">
-                <Text className="text-sm font-semibold text-foreground">{deloadAlert.title}</Text>
+                <Text className="text-sm font-semibold text-foreground">{state.deloadAlert.title}</Text>
                 <Text className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  {deloadAlert.message}
+                  {state.deloadAlert.message}
                 </Text>
-                <Text className="mt-2 text-xs text-muted-foreground">{deloadAlert.footnote}</Text>
+                <Text className="mt-2 text-xs text-muted-foreground">{state.deloadAlert.footnote}</Text>
               </View>
             </View>
           </Card>
@@ -208,38 +105,27 @@ export default function RecoveryScreen() {
           <View className="flex-1">
             <Text className="text-sm font-semibold text-foreground">Hari istirahat minggu ini</Text>
             <Text className="mt-0.5 text-xs text-muted-foreground">
-              {restDaysCount} dari {plannedRestCount} sesuai jadwal
+              {state.restDaysCount} dari {state.plannedRestCount} sesuai jadwal
             </Text>
           </View>
-          {!isReadOnly ? (
+          {!state.isReadOnly ? (
             <Button
-              variant={selectedRec.isRestDay ? 'secondary' : 'outline'}
+              variant={state.selectedRec.isRestDay ? 'secondary' : 'outline'}
               size="sm"
-              label={selectedRec.isRestDay ? 'Batalkan istirahat' : 'Tandai hari ini istirahat'}
+              label={state.selectedRec.isRestDay ? 'Batalkan istirahat' : 'Tandai hari ini istirahat'}
               className="rounded-xl px-3.5"
-              onPress={() => toggleTodayRestFlag(selectedDate)}
+              onPress={() => actions.toggleTodayRestFlag(state.selectedDate)}
             />
           ) : null}
         </Card>
 
-        <PostureChecklistCard
-          routines={postureRoutines}
-          completedIds={currentPosture.completedRoutineIds}
-          complaintNotes={currentPosture.complaintNotes}
-          isReadOnly={isReadOnly}
-          onToggleRoutine={(routineId) => togglePostureRoutine(selectedDate, routineId)}
-          onSaveComplaint={(note) => savePostureComplaint(selectedDate, note)}
-        />
-
-        <ComplaintsCard items={complaintItems} />
-
-        {!isReadOnly ? (
+        {!state.isReadOnly ? (
           <>
             <Button
               size="lg"
               className="mt-4 rounded-xl"
               accessibilityLabel="Catat recovery hari ini"
-              onPress={() => setIsLogModalOpen(true)}>
+              onPress={() => actions.setIsLogModalOpen(true)}>
               <Plus size={18} color={Tone.white} strokeWidth={2.5} />
               <Text className="text-base font-semibold text-primary-foreground">
                 Catat recovery hari ini
@@ -254,25 +140,25 @@ export default function RecoveryScreen() {
       </ScrollView>
 
       <LogRecoveryModal
-        visible={isLogModalOpen}
-        initialIsRestDay={selectedRec.isRestDay}
-        initialSleepMinutes={selectedRec.sleepMinutes}
-        initialSleepQuality={selectedRec.sleepQuality}
-        initialEnergy={selectedRec.energy}
-        initialFatigue={selectedRec.fatigue}
-        onClose={() => setIsLogModalOpen(false)}
-        onSave={handleSaveRecovery}
+        visible={state.isLogModalOpen}
+        initialIsRestDay={state.selectedRec.isRestDay}
+        initialSleepMinutes={state.effectiveSleepMinutes}
+        initialSleepQuality={state.selectedRec.sleepQuality}
+        initialEnergy={state.selectedRec.energy}
+        initialFatigue={state.selectedRec.fatigue}
+        onClose={() => actions.setIsLogModalOpen(false)}
+        onSave={actions.handleSaveRecovery}
       />
 
       <ConsistencyCalendarModal
-        visible={isCalendarOpen}
-        selectedDate={selectedDate}
-        todayDate={todayDate}
+        visible={state.isCalendarOpen}
+        selectedDate={state.selectedDate}
+        todayDate={state.todayDate}
         dailyModules={dailyModules}
         workoutSchedules={workoutSchedules}
         weeklyTemplate={weeklyTemplate}
-        onSelectDate={setSelectedDate}
-        onClose={() => setIsCalendarOpen(false)}
+        onSelectDate={actions.setSelectedDate}
+        onClose={() => actions.setIsCalendarOpen(false)}
       />
     </View>
   );

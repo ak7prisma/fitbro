@@ -133,7 +133,17 @@ export async function syncCompletedWorkoutToCloud(
       return { ok: false, status: 'error', error: 'Gagal membuat daily_logs di Supabase.' };
     }
 
-    const sessionId = generateUuid();
+    const { data: existingSession } = await ctx.supabase
+      .from('workout_sessions')
+      .select('id')
+      .eq('user_id', ctx.userId)
+      .eq('local_date', localDate)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    const sessionId = (existingSession?.id as string | undefined) ?? generateUuid();
     const { error: sessErr } = await ctx.supabase.from('workout_sessions').upsert(
       {
         id: sessionId,
@@ -143,7 +153,7 @@ export async function syncCompletedWorkoutToCloud(
         location_id: schedule?.locationId ?? null,
         local_date: localDate,
         split_name: schedule?.splitName ?? 'Latihan Bebas',
-        started_at: nowIso,
+        ...(existingSession?.id ? {} : { started_at: nowIso }),
         ended_at: nowIso,
         is_draft: false,
         updated_at: nowIso,
@@ -151,6 +161,24 @@ export async function syncCompletedWorkoutToCloud(
       { onConflict: 'id' }
     );
     if (sessErr) return { ok: false, status: 'error', error: sessErr.message };
+
+    const activeSetIds = sets.map((s) => s.id);
+    const { data: remoteSets } = await ctx.supabase
+      .from('workout_sets')
+      .select('id')
+      .eq('user_id', ctx.userId)
+      .eq('session_id', sessionId)
+      .is('deleted_at', null);
+    const staleSetIds = (remoteSets ?? [])
+      .map((row) => row.id as string)
+      .filter((id) => !activeSetIds.includes(id));
+    if (staleSetIds.length > 0) {
+      const { error: delErr } = await ctx.supabase
+        .from('workout_sets')
+        .update({ deleted_at: nowIso, updated_at: nowIso })
+        .in('id', staleSetIds);
+      if (delErr) return { ok: false, status: 'error', error: delErr.message };
+    }
 
     if (sets.length > 0) {
       const { error: setsErr } = await ctx.supabase.from('workout_sets').upsert(
@@ -165,6 +193,7 @@ export async function syncCompletedWorkoutToCloud(
           reps: s.reps,
           rpe: s.rpe,
           logged_at: s.loggedAt,
+          deleted_at: null,
           updated_at: nowIso,
         })),
         { onConflict: 'id' }

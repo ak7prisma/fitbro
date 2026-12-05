@@ -93,7 +93,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
       set((s) => ({
         workoutSchedules: { ...s.workoutSchedules, [localDate]: updated },
       }));
-      runCloudSync(() => syncWorkoutScheduleToCloud(updated));
+      runCloudSync(() => syncWorkoutScheduleToCloud(updated), {
+        kind: 'workoutSchedule',
+        localDate,
+      });
     },
 
     updateScheduleSplit: (localDate, splitName, muscleGroups) => {
@@ -132,7 +135,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
       set((s) => ({
         workoutSchedules: { ...s.workoutSchedules, [localDate]: updated },
       }));
-      runCloudSync(() => syncWorkoutScheduleToCloud(updated));
+      runCloudSync(() => syncWorkoutScheduleToCloud(updated), {
+        kind: 'workoutSchedule',
+        localDate,
+      });
     },
 
     skipScheduledWorkout: (localDate) => {
@@ -151,7 +157,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
       set((s) => ({
         workoutSchedules: { ...s.workoutSchedules, [localDate]: updated },
       }));
-      runCloudSync(() => syncWorkoutScheduleToCloud(updated));
+      runCloudSync(() => syncWorkoutScheduleToCloud(updated), {
+        kind: 'workoutSchedule',
+        localDate,
+      });
       return { ok: true };
     },
 
@@ -166,7 +175,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
       set((state) => ({
         workoutSchedules: { ...state.workoutSchedules, [localDate]: updated },
       }));
-      runCloudSync(() => syncWorkoutScheduleToCloud(updated));
+      runCloudSync(() => syncWorkoutScheduleToCloud(updated), {
+        kind: 'workoutSchedule',
+        localDate,
+      });
       return { ok: true };
     },
 
@@ -212,7 +224,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
       runCloudSync(async () => {
         await syncWorkoutScheduleToCloud(updatedSource);
         return syncWorkoutScheduleToCloud(createdTarget);
-      });
+      }, [
+        { kind: 'workoutSchedule', localDate: fromDate },
+        { kind: 'workoutSchedule', localDate: toDate },
+      ]);
       return { ok: true };
     },
 
@@ -277,7 +292,10 @@ export function createWorkoutSlice(ctx: SliceContext): WorkoutSlice {
         };
       });
 
-      runCloudSync(() => syncCompletedWorkoutToCloud(localDate, completedSchedule, newSets));
+      runCloudSync(() => syncCompletedWorkoutToCloud(localDate, completedSchedule, newSets), {
+        kind: 'workoutComplete',
+        localDate,
+      });
       return { ok: true };
     },
   };

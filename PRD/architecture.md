@@ -97,6 +97,8 @@ Sesuai kebutuhan v1, pengguna tidak melihat halaman login, tetapi data di cloud 
 4. **Indikator Status Sync**:
    - Zustand store (`useSyncStore`) memantau status PowerSync (`connected`, `uploading`, `downloading`, `offline`, `error`) serta antrean foto makanan, lalu menampilkannya via shadcn status badge (ikon Lucide + label teks).
 
+> **Implementasi v1 saat ini (transisi)**: layer lokal memakai Zustand `persist` ke **SQLite** (`expo-sqlite/kv-store`) dan `syncOutbox` berisi intent tulis yang dapat diputar ulang (per record/tanggal). Sebelum menarik data cloud, outbox di-flush lebih dulu agar perubahan offline tidak tertimpa. Saat offline tanpa sesi valid, aplikasi tetap bisa dibuka memakai data lokal. PowerSync penuh tetap menjadi target arsitektur berikutnya.
+
 ---
 
 ## 4. Batas Tegas: Deterministic Rule Engine vs. AI Assistant
@@ -145,7 +147,28 @@ Semua endpoint berada di `supabase/functions/` dan memanggil Google Gemini API v
 
 ---
 
-## 6. Media & Penyimpanan Foto Makanan
+## 6. Integrasi Wearable & Android Health Connect
+
+Wearable diminta eksplisit untuk v1 (Xiaomi Smart Band 9 Active). Integrasi **tidak** memakai API privat Mi Fitness dan **tidak** melakukan scraping database-nya.
+
+```text
+Xiaomi Smart Band -> Mi Fitness -> Android Health Connect -> fitbro -> Supabase (daily aggregate)
+```
+
+1. **Prasyarat perangkat**: sinkronisasi cloud Mi Fitness aktif, izin tulis Mi Fitness ke Health Connect aktif (Langkah, Detak jantung, Tidur, Kalori), dan Health Connect terpasang (bawaan Android 14+, dari Play Store untuk versi lebih lama).
+2. **Library & build**: `react-native-health-connect` dengan config plugin `expo-build-properties` (`minSdkVersion 26`, `compileSdkVersion`/`targetSdkVersion` 36). Wajib development build/EAS, tidak bisa Expo Go.
+3. **Izin baca**: `READ_SLEEP`, `READ_HEART_RATE`, `READ_RESTING_HEART_RATE`, `READ_HEART_RATE_VARIABILITY`, `READ_STEPS`, `READ_DISTANCE`, `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED`, `READ_OXYGEN_SATURATION`, `READ_RESPIRATORY_RATE`. Izin diminta eksplisit saat user menekan "Hubungkan Health Connect"; auto-sync saat aplikasi dibuka tidak pernah memunculkan dialog izin.
+4. **Alur data**:
+   - `readHealthSnapshot(7)` membaca 7 hari kalender lokal terakhir dari Health Connect.
+   - `buildDailyHealthMetrics` (pure function) mengagregasi per `local_date`. Tidur diatribusikan ke tanggal bangun (akhir sesi); langkah/jarak/kalori dibagi proporsional bila interval melewati tengah malam; sampel HR/SpO2/RR/HRV memakai tanggal lokal sample.
+   - Hasil ditulis ke `health_metrics` lokal (Zustand persist) lalu di-upsert ke Supabase dengan `UNIQUE (user_id, local_date, source)`.
+5. **Aturan konflik**: isian manual `recovery_logs` selalu menang. `health_metrics` hanya mengisi field yang masih `NULL` saat ditampilkan; nilai yang tidak diekspos Health Connect tetap `NULL`, bukan `0`.
+6. **Batas data**: Health Connect tidak mengekspos seluruh metrik Mi Fitness (mis. PAI atau skor stres Xiaomi). HRV/SpO2 dapat tidak tersedia tergantung perangkat/versi. Keterbatasan ini tidak boleh diisi dengan angka karangan.
+7. **Deterministic first**: agregasi dan readiness dihitung oleh fungsi murni di aplikasi, bukan AI. AI hanya menerima metrik yang sudah teragregasi.
+
+---
+
+## 7. Media & Penyimpanan Foto Makanan
 
 1. User memilih foto via `Expo ImagePicker` (kamera/galeri).
 2. `Expo ImageManipulator` mengubah ukuran (maks lebar 1024px) dan mengompresi menjadi JPEG kualitas 0.75.
@@ -156,7 +179,7 @@ Semua endpoint berada di `supabase/functions/` dan memanggil Google Gemini API v
 
 ---
 
-## 7. Backup, Restore, & Export
+## 8. Backup, Restore, & Export
 
 - **Export CSV**: Mengekspor riwayat log harian, nutrisi, dan workout sets ke file CSV lokal melalui `Expo FileSystem` + `Expo Sharing`.
 - **Export PDF**: Menghasilkan ringkasan laporan mingguan/bulanan melalui HTML-to-PDF (`Expo Print` + `Expo Sharing`).
@@ -164,7 +187,7 @@ Semua endpoint berada di `supabase/functions/` dan memanggil Google Gemini API v
 
 ---
 
-## 8. Arsitektur UI & Desain Sistem (`prd/design.md`)
+## 9. Arsitektur UI & Desain Sistem (`prd/design.md`)
 
 - **Komponen**: Dibangun di `src/components/ui/` mengadopsi standar komponen shadcn (`Button`, `Card`, `Input`, `Badge`, `Dialog`, `Sheet`, `Tabs`, `Separator`, `Progress`).
 - **Styling**: `NativeWind v4` dengan semantic tokens di `global.css` dan `tailwind.config.js`.

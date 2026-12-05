@@ -1,5 +1,6 @@
 import { averageIgnoringNull } from '@/core/engine/aggregators';
 import type {
+  HealthMetricsRecord,
   RecoveryDayRecord,
   WeekdayKey,
   WeeklyScheduleSlot,
@@ -54,6 +55,19 @@ export function deriveReadinessLabel(
   return 'Cukup pulih';
 }
 
+/**
+ * Manual recovery input wins; imported Health Connect sleep only fills the gap.
+ */
+export function resolveSleepMinutes(
+  manual: RecoveryDayRecord | undefined,
+  imported: HealthMetricsRecord | undefined
+): number | null {
+  if (manual?.sleepMinutes !== null && manual?.sleepMinutes !== undefined) {
+    return manual.sleepMinutes;
+  }
+  return imported?.sleepMinutes ?? null;
+}
+
 export function buildReadinessSummary(
   sleepMinutes: number | null,
   fatigue: number | null
@@ -76,16 +90,28 @@ export function buildRecoveryWeekEntries(params: {
   todayDate: string;
   targetSleepMin: number;
   recoveryLogs: Record<string, RecoveryDayRecord>;
+  healthMetrics?: Record<string, HealthMetricsRecord>;
   workoutSchedules: Record<string, WorkoutScheduleRecord>;
   weeklyTemplate?: Partial<Record<WeekdayKey, WeeklyScheduleSlot>>;
 }): RecoveryDayEntry[] {
-  const { weekDates, todayDate, targetSleepMin, recoveryLogs, workoutSchedules, weeklyTemplate } =
-    params;
+  const {
+    weekDates,
+    todayDate,
+    targetSleepMin,
+    recoveryLogs,
+    healthMetrics,
+    workoutSchedules,
+    weeklyTemplate,
+  } = params;
   return weekDates.map((localDate) => {
     const rec = recoveryLogs[localDate];
+    const health = healthMetrics?.[localDate];
     const sch = resolveScheduleForDate(localDate, workoutSchedules, weeklyTemplate);
-    const isLogged =
-      rec && (rec.sleepMinutes !== null || rec.energy !== null || rec.fatigue !== null);
+    const manualLogged = Boolean(
+      rec && (rec.sleepMinutes !== null || rec.energy !== null || rec.fatigue !== null)
+    );
+    const sleepMinutes = resolveSleepMinutes(rec, health);
+    const isLogged = manualLogged || sleepMinutes !== null;
     const trainingType: RecoveryDayEntry['trainingType'] =
       rec?.isRestDay || sch?.dayType === 'rest'
         ? 'rest'
@@ -97,7 +123,7 @@ export function buildRecoveryWeekEntries(params: {
       id: localDate,
       dayShort: getShortDayName(localDate),
       dateLabel: formatShortIndonesianDate(localDate, false),
-      sleepMinutes: rec?.sleepMinutes ?? null,
+      sleepMinutes,
       sleepTargetMinutes: targetSleepMin,
       energy: rec?.energy ?? null,
       fatigue: rec?.fatigue ?? null,

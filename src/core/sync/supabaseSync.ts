@@ -5,6 +5,7 @@ import {
   mapDailyModules,
   mapExercises,
   mapGymLocations,
+  mapHealthMetrics,
   mapNutritionRecords,
   mapPostureAndRecovery,
   mapWorkoutRecords,
@@ -26,6 +27,7 @@ export {
   syncChatMessageToCloud,
   syncProfileTargetsToCloud,
 } from './settingsAiSync';
+export { syncHealthMetricsToCloud } from './healthSync';
 export {
   syncCompletedWorkoutToCloud,
   syncExerciseToCloud,
@@ -88,6 +90,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
       routineRes,
       postureRes,
       recRes,
+      healthRes,
       evalRes,
       chatSessRes,
       chatMsgRes,
@@ -107,6 +110,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
       q('posture_routines').order('sort_order', { ascending: true }),
       q('posture_logs'),
       q('recovery_logs'),
+      q('health_metrics'),
       q('ai_evaluations'),
       q('ai_chat_sessions'),
       q('ai_chat_messages').order('created_at', { ascending: true }),
@@ -128,6 +132,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
       routineRes.error,
       postureRes.error,
       recRes.error,
+      healthRes.error,
       evalRes.error,
       chatSessRes.error,
       chatMsgRes.error,
@@ -210,6 +215,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
         postureRoutines,
         postureLogs,
         recoveryLogs,
+        healthMetrics: mapHealthMetrics(healthRes.data ?? []),
         complaints,
         aiEvaluations,
         aiChatSessionId: (chatSessRes.data?.[0]?.id as string | undefined) ?? null,

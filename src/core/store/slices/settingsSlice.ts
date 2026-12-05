@@ -32,14 +32,18 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
         patch.ageYears !== undefined
       ) {
         const { profile, targets } = get();
-        runCloudSync(() => syncProfileTargetsToCloud(profile, targets));
+        runCloudSync(() => syncProfileTargetsToCloud(profile, targets), {
+          kind: 'profileTargets',
+        });
       }
     },
 
     updateTargets: (targets) => {
       set({ targets });
       const { profile } = get();
-      runCloudSync(() => syncProfileTargetsToCloud(profile, targets));
+      runCloudSync(() => syncProfileTargetsToCloud(profile, targets), {
+        kind: 'profileTargets',
+      });
     },
 
     toggleNotificationPref: (key) =>
@@ -94,7 +98,9 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
           },
           targets,
         }));
-        runCloudSync(() => syncProfileTargetsToCloud(get().profile, targets));
+        runCloudSync(() => syncProfileTargetsToCloud(get().profile, targets), {
+          kind: 'profileTargets',
+        });
         return { ok: true };
       } catch {
         return { ok: false, error: 'File JSON backup tidak valid atau rusak.' };
@@ -103,13 +109,15 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
 
     resetAllData: (syncCloud = true) => {
       const prevAuthStatus = get().authStatus;
+      const prevOffline = get().isOfflineSimulated;
       const fresh = createCleanStarterState(getLocalDateString());
       set({
         ...fresh,
         authStatus: prevAuthStatus,
+        isOfflineSimulated: prevOffline,
       });
-      if (syncCloud && !get().isOfflineSimulated) {
-        runCloudSync(() => softDeleteAllCloudLogs());
+      if (syncCloud) {
+        runCloudSync(() => softDeleteAllCloudLogs(), { kind: 'resetAll' });
       }
     },
   };

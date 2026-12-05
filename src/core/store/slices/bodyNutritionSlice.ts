@@ -60,7 +60,7 @@ export function createBodyNutritionSlice({
           await syncProfileTargetsToCloud(get().profile, get().targets);
         }
         return bodyRes;
-      });
+      }, { kind: 'bodyMetrics', localDate });
       return { ok: true };
     },
 
@@ -102,7 +102,10 @@ export function createBodyNutritionSlice({
         };
       });
 
-      runCloudSync(() => syncMealItemToCloud(record));
+      runCloudSync(() => syncMealItemToCloud(record), {
+        kind: 'mealItem',
+        itemId: record.id,
+      });
       return { ok: true };
     },
 
@@ -118,7 +121,11 @@ export function createBodyNutritionSlice({
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() => syncSoftDeleteMealItemToCloud(localDate, itemId));
+      runCloudSync(() => syncSoftDeleteMealItemToCloud(localDate, itemId), {
+        kind: 'mealDelete',
+        localDate,
+        itemId,
+      });
       return { ok: true };
     },
 
@@ -150,7 +157,10 @@ export function createBodyNutritionSlice({
         };
       });
 
-      runCloudSync(() => syncHydrationToCloud(entry));
+      runCloudSync(() => syncHydrationToCloud(entry), {
+        kind: 'hydration',
+        entryId: entry.id,
+      });
       return { ok: true };
     },
   };

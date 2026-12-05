@@ -53,6 +53,7 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
    - Kolom catatan keluhan postural (mis. nyeri leher, bahu kaku).
 5. **Recovery Tracker**:
    - Input durasi tidur, rating kualitas tidur (1–5 bintang), skor energi dan kelelahan, serta penanda hari istirahat (*rest day*).
+   - **Impor Health Connect (Android)**: Mi Fitness menulis data ke Health Connect; aplikasi membaca tidur + stage, detak jantung/RHR/HRV, langkah, jarak, kalori, SpO2, dan respiratory rate ke `health_metrics`. Sinkron berjalan otomatis saat aplikasi dibuka dan bisa dipicu manual lewat tombol "Sinkronkan". Isian manual tetap dipakai lebih dulu; impor hanya mengisi nilai yang masih `NULL`.
 
 ---
 

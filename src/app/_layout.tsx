@@ -11,6 +11,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { isRealUserSession } from '@/core/auth/authService';
@@ -35,6 +36,7 @@ export default function RootLayout() {
   const authStatus = useFitBroStore((s) => s.authStatus);
   const initializeAuthSession = useFitBroStore((s) => s.initializeAuthSession);
   const completeAuthSignIn = useFitBroStore((s) => s.completeAuthSignIn);
+  const syncHealthConnect = useFitBroStore((s) => s.syncHealthConnect);
   const router = useRouter();
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
@@ -60,6 +62,24 @@ export default function RootLayout() {
       data.subscription.unsubscribe();
     };
   }, [completeAuthSignIn, initializeAuthSession]);
+
+  useEffect(() => {
+    void syncHealthConnect({ interactive: false });
+  }, [syncHealthConnect]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      const current = useFitBroStore.getState();
+      if (
+        current.authStatus === 'authenticated' &&
+        (current.syncStatus === 'offline' || current.syncOutbox.length > 0)
+      ) {
+        void current.initializeAuthSession();
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (!rootNavigationState?.key || authStatus === 'checking') return;

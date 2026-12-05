@@ -59,7 +59,8 @@ Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before dec
 
 - **Target utama**: Aplikasi Android untuk satu pengguna aktif tanpa layar login yang terlihat (menggunakan sesi anonim Supabase Auth di latar belakang).
 - **Modul inti**: Body Metrics, Nutrition (+ AI Food Photo Estimation via Google Gemini), Gym Workout & Schedule, Posture, Recovery, Deterministic Analytics & Progressive Overload Engine, dan AI Fitness Assistant (Daily, Weekly, Biweekly, Workout Recommendation, AI Chat).
-- **Out of scope v1 (JANGAN dibangun kecuali diminta eksplisit)**: Halaman login/register penuh, fitur sosial/komunitas publik, integrasi wearable/smartwatch, analisis video real-time, diagnosis medis.
+- **Integrasi wearable (diminta eksplisit)**: Xiaomi Smart Band via Mi Fitness → **Android Health Connect** → `health_metrics`. Hanya membaca data yang diekspos Health Connect (tidur + stage, detak jantung/RHR/HRV, langkah, jarak, kalori, SpO2, respiratory rate). Dilarang scraping database Mi Fitness atau memakai API privat.
+- **Out of scope v1 (JANGAN dibangun kecuali diminta eksplisit)**: Halaman login/register penuh, fitur sosial/komunitas publik, integrasi wearable selain Health Connect, analisis video real-time, diagnosis medis.
 
 ## 7. Tech Stack & Hard Constraints
 
@@ -74,11 +75,12 @@ Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before dec
 | Form & Validasi | **React Hook Form** + **Zod** | `@hookform/resolvers/zod`. Zod menjadi single source of truth untuk validasi form, DTO, dan respons JSON AI. |
 | State Management | **Zustand** | Mengelola UI state global, filter aktif, dan status sinkronisasi dengan middleware persist & immer. |
 | Cloud DB | **Supabase PostgreSQL** | Skema dikelola melalui file SQL migration di `supabase/migrations/` dengan RLS ketat. |
-| Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Semua baca/tulis data aplikasi di client **wajib** lewat PowerSync SQLite local DB, bukan query langsung ke Supabase DB. |
+| Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Target akhir: semua baca/tulis data client lewat PowerSync SQLite. Implementasi v1 saat ini: Zustand persist ke **`expo-sqlite/kv-store`** + `syncOutbox` (intent tulis offline) yang di-flush sebelum pull cloud. Jangan hapus outbox tanpa menggantinya dengan replay PowerSync. |
 | File Storage | **Supabase Storage** + Expo FileSystem | Foto makanan disimpan terkompresi di lokal terlebih dahulu, lalu disinkronkan via upload queue terpisah ke bucket `food-photos`. |
 | Backend & Serverless | **Supabase Edge Functions** (Deno/TypeScript) | Backend proxy untuk AI, rate limiting, dan validasi server-side. **Dilarang keras** menaruh API key LLM di client. |
 | AI Model | **Google Gemini** | **Gemini 2.5 Flash** (Vision multimodal & evaluasi harian/mingguan) dan **Gemini 2.5 Pro** (analisis komparasi 14 hari & AI chat) via `@google/genai` di Edge Functions. |
 | Media | Expo ImagePicker, Expo ImageManipulator, Expo FileSystem | Kompres foto sebelum simpan/kirim (maks lebar 1024px, JPEG 75%). |
+| Health/Wearable | **`react-native-health-connect`** + `expo-build-properties` | Hanya Android, wajib development build (bukan Expo Go), `minSdkVersion 26`. Baca data yang diekspos Health Connect; jangan scraping Mi Fitness. |
 | Visualisasi | Victory Native / React Native SVG | Untuk grafik tren berat, nutrisi, volume otot, beban, repetisi, dan RPE. |
 | Notifikasi | Expo Notifications | Pengingat gym, log harian, dan review mingguan/dua mingguan. |
 | Secret Storage | Expo SecureStore | Untuk menyimpan session token Supabase Auth dan metadata sensitif. |
@@ -93,7 +95,7 @@ src/
 ├── app/                     # Expo Router screens & layouts (tipis, tanpa business logic berat)
 ├── components/
 │   └── ui/                  # Komponen primitif shadcn (Button, Card, Input, Dialog, Sheet, Tabs, Badge, dll.)
-├── features/                # Modul domain: body, nutrition, gym, posture, recovery, analytics, ai
+├── features/                # Modul domain: body, nutrition, gym, posture, recovery, health, analytics, ai
 │   └── <feature>/
 │       ├── components/      # Komponen UI khusus fitur
 │       ├── hooks/           # Custom hooks & query reactive PowerSync

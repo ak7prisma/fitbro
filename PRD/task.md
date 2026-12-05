@@ -89,6 +89,7 @@ Backlog ini memecah roadmap **Sprint 0 s.d. Sprint 7** (estimasi 5 hari kerja pe
 - [ ] `[S4-02]` Implementasikan **Recovery Tracker** (`recoveryRepository.ts`): durasi tidur, kualitas tidur (1–5), energi (1–5), kelelahan (1–5), penanda hari istirahat, dan catatan.
 - [ ] `[S4-03]` Bangun **Kalender Konsistensi** (tampilan bulanan interaktif dengan indikator shadcn badges: log lengkap, draft, sesi gym, hari istirahat).
 - [ ] `[S4-04]` Implementasikan **Expo Notifications** (`notificationService.ts`): pengingat jadwal gym, pengingat isi log harian, dan pengingat evaluasi mingguan yang bisa dikonfigurasi di Settings.
+- [x] `[S4-05]` Implementasikan **Integrasi Health Connect** (Xiaomi Smart Band via Mi Fitness): izin baca Health Connect, `readHealthSnapshot(7)`, agregasi harian pure function (`health_metrics`), sinkron otomatis saat aplikasi dibuka + tombol manual, serta fallback tampilan recovery (manual menang, impor hanya mengisi `NULL`). Termasuk migration `0004_health_metrics.sql`, sync rule, dan unit test agregasi.
 
 **Acceptance Criteria**: Seluruh 5 modul tracker aktif di Today Dashboard dan kalender konsistensi mencerminkan data aktual.
 

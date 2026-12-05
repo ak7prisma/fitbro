@@ -1,40 +1,26 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 /**
- * Cross-platform secret/key-value adapter:
- * - Android/iOS: Expo SecureStore.
- * - Web: browser localStorage (no-op on SSR).
+ * Cross-platform secret/key-value adapter for Web:
+ * - Uses browser localStorage (no-op on SSR).
  */
 export const platformSecretStorage = {
   getItem: async (key: string): Promise<string | null> => {
-    if (Platform.OS === 'web') {
-      if (typeof window === 'undefined') return null;
-      return window.localStorage.getItem(key);
-    }
-    return SecureStore.getItemAsync(key);
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem(key);
   },
   setItem: async (key: string, value: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(key, value);
-      }
-      return;
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, value);
     }
-    await SecureStore.setItemAsync(key, value);
   },
   removeItem: async (key: string): Promise<void> => {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(key);
-      }
-      return;
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(key);
     }
-    await SecureStore.deleteItemAsync(key);
   },
 };
 
@@ -49,10 +35,6 @@ export function isSupabaseConfigured(): boolean {
 
 let cachedClient: SupabaseClient | null = null;
 
-/**
- * Returns singleton Supabase client configured for Expo/React Native.
- * Returns null if EXPO_PUBLIC_SUPABASE_URL / ANON_KEY are not set yet.
- */
 export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) {
     return null;
@@ -63,7 +45,7 @@ export function getSupabaseClient(): SupabaseClient | null {
         storage: platformSecretStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: Platform.OS === 'web',
+        detectSessionInUrl: true,
       },
     });
   }

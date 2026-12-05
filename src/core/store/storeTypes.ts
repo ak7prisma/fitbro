@@ -12,6 +12,7 @@ import type {
   RecoveryDayRecord,
   ScheduleExerciseTarget,
   SeedState,
+  SyncOutboxIntent,
   WeekdayKey,
   WeeklyScheduleSlot,
 } from './seedData';
@@ -88,6 +89,8 @@ export type FitBroActions = {
   savePostureComplaint: (localDate: string, complaintNotes: string | null) => ActionResult;
   saveRecoveryLog: (localDate: string, payload: RecoveryDayRecord) => ActionResult;
   toggleTodayRestFlag: (localDate: string) => ActionResult;
+  syncHealthConnect: (options?: { interactive?: boolean }) => Promise<void>;
+  refreshHealthPermissionState: () => Promise<void>;
 
   aiLoading: boolean;
   aiError: string | null;
@@ -114,5 +117,8 @@ export type StoreGet = Parameters<StateCreator<FitBroStore>>[1];
 export type SliceContext = {
   set: StoreSet;
   get: StoreGet;
-  runCloudSync: (task: () => Promise<CloudSyncResult>) => void;
+  runCloudSync: (
+    task: () => Promise<CloudSyncResult>,
+    intents?: SyncOutboxIntent | SyncOutboxIntent[]
+  ) => void;
 };

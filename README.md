@@ -33,6 +33,7 @@ Dibangun dengan **React Native + Expo** menggunakan **Expo Router**, **NativeWin
 - **Nutrition & Hydration** — pencatatan makanan per waktu makan, kalkulasi kalori/makro deterministik, quick-add hidrasi, serta alur **foto makanan** (pilih gambar → kompresi → estimasi AI opsional → koreksi manual).
 - **Gym Workout** — library gerakan (16 kelompok otot), jadwal & split mingguan (Push/Pull/Legs/Upper/Lower/Full Body), sesi latihan aktif (warm-up/working set, berat, repetisi, RPE 6.0–10.0), referensi sesi sebelumnya, dan Personal Record.
 - **Posture & Recovery** — checklist postur pagi/malam, catatan keluhan, durasi & kualitas tidur, skor energi/kelelahan, penanda hari istirahat, serta kalender konsistensi.
+- **Health Connect (Android)** — impor data Xiaomi Smart Band via Mi Fitness → Health Connect (tidur + stage, HR/RHR/HRV, langkah, jarak, kalori, SpO2, respiratory rate) ke `health_metrics`, otomatis saat aplikasi dibuka atau lewat tombol sinkron. Isian manual tetap dipakai lebih dulu.
 - **Analytics & Progressive Overload** — agregasi harian/7 hari/14 hari, volume per otot, tren berat/nutrisi/tidur, distribusi RPE, dan rekomendasi beban (`increase_load`, `add_reps`, `maintain`, `deload_check`) yang dihitung **offline**.
 - **AI Assistant** — evaluasi harian/mingguan/dua mingguan dan AI chat dengan *human-in-the-loop* (perubahan jadwal hanya diterapkan setelah konfirmasi pengguna).
 - **Backup & Restore** — ekspor/impor seluruh data dalam JSON berversi, serta reset data dengan konfirmasi.
@@ -48,9 +49,11 @@ Dibangun dengan **React Native + Expo** menggunakan **Expo Router**, **NativeWin
 | Ikon | `lucide-react-native` (UI) & `react-icons` (brand/sosial) |
 | Form & Validasi | React Hook Form + Zod (`@hookform/resolvers/zod`) |
 | State Management | Zustand (middleware `persist`) |
+| Local Storage | SQLite via `expo-sqlite/kv-store` + outbox sinkronisasi offline |
 | Backend | Supabase (PostgreSQL + RLS, Auth, Storage) |
 | AI | Google Gemini via `@google/genai` (Edge Function proxy per PRD) |
 | Media | Expo ImagePicker, ImageManipulator, FileSystem |
+| Health/Wearable | `react-native-health-connect` + `expo-build-properties` (Android, dev build) |
 | Visualisasi | React Native SVG |
 | Testing | Jest + `jest-expo` |
 
@@ -59,7 +62,7 @@ Dibangun dengan **React Native + Expo** menggunakan **Expo Router**, **NativeWin
 Prinsip inti: **sistem menghitung, AI menafsirkan dan menyarankan.**
 
 - **Deterministic First** — total kalori, volume latihan, PR, dan rata-rata tidur dihitung oleh *pure functions* di `src/core/engine/` dan `features/*/services/`, bukan oleh AI.
-- **Offline-First** — data dibaca/ditulis ke lapisan lokal (Zustand + AsyncStorage) sehingga logging tetap instan; sinkronisasi ke Supabase berjalan saat online. Integrasi PowerSync + SQLite sesuai PRD direncanakan sebagai lapisan replika lokal (lihat catatan di [Status Implementasi](#status-implementasi)).
+- **Offline-First** — state lokal dipersist ke **SQLite** (`expo-sqlite/kv-store`), dan setiap tulisan saat offline masuk ke **outbox** berisi intent yang dapat diputar ulang. Saat online, outbox di-flush lebih dulu lalu data cloud ditarik, sehingga perubahan offline tidak tertimpa. Aplikasi juga bisa dibuka tanpa sesi valid menggunakan data lokal. PowerSync penuh sesuai PRD masih direncanakan (lihat [Status Implementasi](#status-implementasi)).
 - **AI Second** — hanya menerima metrik yang sudah teragregasi, mengembalikan JSON terstruktur, dan tidak pernah mengubah jadwal tanpa persetujuan eksplisit pengguna.
 - **Keamanan** — API key Gemini tidak boleh berada di client; pemanggilan AI melalui proxy server (Expo API route / Supabase Edge Functions) dan RLS ketat di setiap tabel.
 
@@ -151,6 +154,8 @@ npx expo run:android
 npx eas-cli@latest build --profile development
 ```
 
+> **Health Connect** membutuhkan development build (tidak jalan di Expo Go), Android 9+ (`minSdkVersion 26`), serta izin tulis dari Mi Fitness ke Health Connect (Langkah, Detak jantung, Tidur, Kalori). Sinkronisasi cloud Mi Fitness harus aktif.
+
 ## Skrip NPM
 
 | Perintah | Fungsi |
@@ -169,6 +174,7 @@ Unit test diletakkan di folder `__tests__/` di samping kode yang diuji. Cakupan 
 - `src/core/engine/` — agregasi & progressive overload
 - `src/core/utils/` — tanggal (`local_date`) & UUID
 - `src/core/store/` — slice state & persist
+- `src/core/sync/` — pemetaan bootstrap & replay outbox offline
 - `src/features/*/services/` — kalkulasi nutrisi, recovery, workout
 
 ```bash
@@ -183,9 +189,10 @@ Sebelum menandai pekerjaan selesai, pastikan **typecheck + lint + test** lulus.
 ## Database & Sinkronisasi
 
 - **PostgreSQL (Supabase)** adalah *source of truth* dengan **RLS** `auth.uid() = user_id` pada semua tabel.
-- **19 tabel** inti mencakup profil & target, log harian, body metrics, nutrisi (meals/meal_items/food_photos/hydration), gym (locations/exercises/schedules/sessions/sets), posture, recovery, dan AI (evaluations/chat).
+- **20 tabel** inti mencakup profil & target, log harian, body metrics, nutrisi (meals/meal_items/food_photos/hydration), gym (locations/exercises/schedules/sessions/sets), posture, recovery, health metrics (impor Health Connect), dan AI (evaluations/chat).
 - **Local date** disimpan sebagai `YYYY-MM-DD` berbasis timezone perangkat; kolom opsional memakai `NULL` (bukan `0`).
 - **Soft delete** via `deleted_at`; perubahan data dalam 7 hari menandai evaluasi AI terkait `is_stale`.
+- **Offline write** dicatat sebagai intent di `syncOutbox` (dipersist di SQLite). Flush berjalan otomatis saat aplikasi dibuka online, saat app kembali foreground, atau lewat tombol sinkron di header.
 - Migrasi SQL ada di [`supabase/migrations/`](./supabase/migrations) dan sync rules di [`supabase/powersync/sync-rules.yaml`](./supabase/powersync/sync-rules.yaml).
 
 Skema lengkap, index, dan kebijakan RLS: [`PRD/database.md`](./PRD/database.md).
@@ -219,11 +226,13 @@ Spesifikasi lengkap: [`PRD/design.md`](./PRD/design.md).
 | Dashboard Today, Body, Nutrition, Hydration, foto makanan | ✅ |
 | Workout (library, jadwal, sesi aktif, PR) | ✅ |
 | Posture, Recovery, kalender konsistensi | ✅ |
+| Health Connect (Xiaomi via Mi Fitness, impor harian + sync) | ✅ |
 | Deterministic engine (aggregators, progressive overload) + test | ✅ |
 | Backup/Restore JSON | ✅ |
 | AI Hub & chat dengan fallback lokal | ✅ (proxy Edge Function formal menyusul) |
 | Skema PostgreSQL, RLS, sync rules | ✅ |
-| PowerSync + SQLite sebagai lapisan offline (per PRD) | ⏳ direncanakan |
+| SQLite lokal (`expo-sqlite/kv-store`) + outbox tulis offline | ✅ |
+| PowerSync sebagai lapisan replika dua arah (per PRD) | ⏳ direncanakan |
 | Export CSV/PDF & social sharing | ⏳ direncanakan |
 
 Roadmap task per sprint: [`PRD/task.md`](./PRD/task.md).

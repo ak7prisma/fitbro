@@ -50,7 +50,10 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() => syncPostureToCloud(localDate, routines, nextDayRecord, nextStatus));
+      runCloudSync(() => syncPostureToCloud(localDate, routines, nextDayRecord, nextStatus), {
+        kind: 'posture',
+        localDate,
+      });
       return { ok: true };
     },
 
@@ -85,8 +88,9 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() =>
-        syncPostureToCloud(localDate, get().postureRoutines, nextDayRecord, nextStatus)
+      runCloudSync(
+        () => syncPostureToCloud(localDate, get().postureRoutines, nextDayRecord, nextStatus),
+        { kind: 'posture', localDate }
       );
       return { ok: true };
     },
@@ -118,7 +122,10 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, 'completed'));
+      runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, 'completed'), {
+        kind: 'recovery',
+        localDate,
+      });
       return { ok: true };
     },
 
@@ -147,7 +154,10 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
-      runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, nextStatus));
+      runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, nextStatus), {
+        kind: 'recovery',
+        localDate,
+      });
       return { ok: true };
     },
   };

@@ -156,6 +156,46 @@ export type RecoveryDayRecord = {
   notes: string | null;
 };
 
+export type HealthMetricsRecord = {
+  id: string;
+  localDate: string;
+  source: 'health_connect';
+  sleepMinutes: number | null;
+  sleepLightMinutes: number | null;
+  sleepDeepMinutes: number | null;
+  sleepRemMinutes: number | null;
+  sleepAwakeMinutes: number | null;
+  restingHeartRateBpm: number | null;
+  avgHeartRateBpm: number | null;
+  minHeartRateBpm: number | null;
+  maxHeartRateBpm: number | null;
+  hrvRmssdMs: number | null;
+  steps: number | null;
+  distanceM: number | null;
+  activeCaloriesKcal: number | null;
+  totalCaloriesKcal: number | null;
+  oxygenSaturationPct: number | null;
+  respiratoryRateBpm: number | null;
+  importedAt: string;
+  deletedAt: string | null;
+};
+
+export type HealthSyncStatusType =
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'denied'
+  | 'unavailable'
+  | 'update_required'
+  | 'error';
+
+export type HealthPermissionState =
+  | 'unknown'
+  | 'granted'
+  | 'denied'
+  | 'unavailable'
+  | 'update_required';
+
 export type ComplaintRecord = {
   id: string;
   localDate: string;
@@ -198,6 +238,27 @@ export type SyncStatusType = 'idle' | 'syncing' | 'synced' | 'offline' | 'unconf
 
 export type AuthStatusType = 'checking' | 'authenticated' | 'unauthenticated';
 
+/**
+ * Serializable write intent queued while offline. Payloads reference local
+ * records by id/date so the latest state can be re-resolved when flushing.
+ */
+export type SyncOutboxIntent =
+  | { kind: 'bodyMetrics'; localDate: string }
+  | { kind: 'mealItem'; itemId: string }
+  | { kind: 'mealDelete'; localDate: string; itemId: string }
+  | { kind: 'hydration'; entryId: string }
+  | { kind: 'workoutSchedule'; localDate: string }
+  | { kind: 'workoutComplete'; localDate: string }
+  | { kind: 'gymLocation'; id: string }
+  | { kind: 'exercise'; id: string }
+  | { kind: 'posture'; localDate: string }
+  | { kind: 'recovery'; localDate: string }
+  | { kind: 'profileTargets' }
+  | { kind: 'resetAll' }
+  | { kind: 'aiEvaluation'; evalType: AiEvaluationRecord['evalType'] }
+  | { kind: 'chatMessage'; messageId: string }
+  | { kind: 'healthMetrics'; localDate: string };
+
 export type SeedState = {
   authStatus: AuthStatusType;
   todayDate: string;
@@ -206,6 +267,7 @@ export type SeedState = {
   syncStatus: SyncStatusType;
   syncError: string | null;
   lastSyncedAt: string | null;
+  syncOutbox: SyncOutboxIntent[];
   profile: {
     profileRowId: string | null;
     displayName: string;
@@ -244,6 +306,11 @@ export type SeedState = {
   postureRoutines: PostureRoutineRecord[];
   postureLogs: Record<string, PostureDayRecord>;
   recoveryLogs: Record<string, RecoveryDayRecord>;
+  healthMetrics: Record<string, HealthMetricsRecord>;
+  healthSyncStatus: HealthSyncStatusType;
+  healthSyncError: string | null;
+  healthLastSyncedAt: string | null;
+  healthPermissionState: HealthPermissionState;
   complaints: ComplaintRecord[];
   aiEvaluations: AiEvaluationRecord[];
   aiChatSessionId: string | null;
@@ -410,6 +477,7 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
     syncStatus: 'idle',
     syncError: null,
     lastSyncedAt: null,
+    syncOutbox: [],
     profile: {
       profileRowId: null,
       displayName: 'Nama Pengguna',
@@ -448,6 +516,11 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
     postureRoutines,
     postureLogs: {},
     recoveryLogs: {},
+    healthMetrics: {},
+    healthSyncStatus: 'idle',
+    healthSyncError: null,
+    healthLastSyncedAt: null,
+    healthPermissionState: 'unknown',
     complaints: [],
     aiEvaluations: [],
     aiChatSessionId: null,

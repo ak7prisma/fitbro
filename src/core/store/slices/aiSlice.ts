@@ -91,7 +91,10 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
       };
 
       set((s) => ({ aiEvaluations: upsertEvalList(s.aiEvaluations, updatedEval) }));
-      runCloudSync(() => syncAiEvaluationToCloud(updatedEval));
+      runCloudSync(() => syncAiEvaluationToCloud(updatedEval), {
+        kind: 'aiEvaluation',
+        evalType,
+      });
     },
 
     refreshAiEvaluationWithGemini: async (evalType) => {
@@ -149,7 +152,10 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           aiError: null,
           aiEvaluations: upsertEvalList(s.aiEvaluations, updatedEval),
         }));
-        runCloudSync(() => syncAiEvaluationToCloud(updatedEval));
+        runCloudSync(() => syncAiEvaluationToCloud(updatedEval), {
+          kind: 'aiEvaluation',
+          evalType,
+        });
       } catch (err) {
         set({
           aiLoading: false,
@@ -175,7 +181,10 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
       runCloudSync(async () => {
         await syncChatMessageToCloud(sessionId, userMsg);
         return syncChatMessageToCloud(sessionId, assistantMsg);
-      });
+      }, [
+        { kind: 'chatMessage', messageId: userMsg.id },
+        { kind: 'chatMessage', messageId: assistantMsg.id },
+      ]);
     },
 
     sendAiChatWithGemini: async (text) => {
@@ -195,7 +204,10 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
         aiError: null,
         aiChatMessages: [...s.aiChatMessages, userMsg],
       }));
-      runCloudSync(() => syncChatMessageToCloud(sessionId, userMsg));
+      runCloudSync(() => syncChatMessageToCloud(sessionId, userMsg), {
+        kind: 'chatMessage',
+        messageId: userMsg.id,
+      });
 
       const start14 = addDaysToLocalDate(state.selectedDate, -13);
       const todayMeals = state.mealItems.filter(
@@ -255,7 +267,10 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           aiError: null,
           aiChatMessages: [...s.aiChatMessages, assistantMsg],
         }));
-        runCloudSync(() => syncChatMessageToCloud(sessionId, assistantMsg));
+        runCloudSync(() => syncChatMessageToCloud(sessionId, assistantMsg), {
+          kind: 'chatMessage',
+          messageId: assistantMsg.id,
+        });
       } catch (err) {
         set({
           aiLoading: false,
@@ -326,7 +341,15 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           return syncChatMessageToCloud(state.aiChatSessionId, updatedMsg);
         }
         return { ok: true };
-      });
+      }, [
+        ...(restSchedule
+          ? [{ kind: 'workoutSchedule' as const, localDate: restSchedule.localDate }]
+          : []),
+        ...(movedSchedule
+          ? [{ kind: 'workoutSchedule' as const, localDate: movedSchedule.localDate }]
+          : []),
+        ...(updatedMsg ? [{ kind: 'chatMessage' as const, messageId: updatedMsg.id }] : []),
+      ]);
     },
   };
 }

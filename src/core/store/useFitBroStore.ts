@@ -1,6 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import {
   deriveWeeklyTemplateFromSchedules,
@@ -13,11 +12,14 @@ import {
   signOutAuth,
 } from '../auth/authService';
 import { getSupabaseClient } from '../auth/supabaseClient';
+import { sqliteStateStorage } from '../db/sqliteStorage';
+import { mergeOutbox, replayOutbox } from '../sync/outbox';
 import { bootstrapFromSupabase, type CloudSyncResult } from '../sync/supabaseSync';
 import { getLocalDateString } from '../utils/date';
-import { createCleanStarterState } from './seedData';
+import { createCleanStarterState, type SyncOutboxIntent } from './seedData';
 import { createAiSlice } from './slices/aiSlice';
 import { createBodyNutritionSlice } from './slices/bodyNutritionSlice';
+import { createHealthSlice } from './slices/healthSlice';
 import { createRecoverySlice } from './slices/recoverySlice';
 import { createSettingsSlice } from './slices/settingsSlice';
 import { createWorkoutSlice } from './slices/workoutSlice';
@@ -25,19 +27,49 @@ import type { ActionResult, FitBroStore } from './storeTypes';
 
 export type { ActionResult, FitBroStore };
 
-const memoryStorage: StateStorage = {
-  getItem: () => null,
-  setItem: () => undefined,
-  removeItem: () => undefined,
-};
+let resolveHydration: (() => void) | null = null;
+const hydrationReady = new Promise<void>((resolve) => {
+  resolveHydration = resolve;
+});
 
-const safeStorage: StateStorage = typeof window !== 'undefined' ? AsyncStorage : memoryStorage;
+function isTransientSyncFailure(result: CloudSyncResult): boolean {
+  if (result.ok) return false;
+  return (
+    result.status === 'offline' ||
+    /network|fetch|timeout|jaringan|offline/i.test(result.error)
+  );
+}
 
 export const useFitBroStore = create<FitBroStore>()(
   persist(
     (set, get) => {
-      const runCloudSync = (task: () => Promise<CloudSyncResult>) => {
+      const enqueueOutbox = (intents?: SyncOutboxIntent | SyncOutboxIntent[]) => {
+        if (!intents) return;
+        const list = Array.isArray(intents) ? intents : [intents];
+        if (list.length === 0) return;
+        set((state) => ({ syncOutbox: mergeOutbox(state.syncOutbox, list) }));
+      };
+
+      const flushOutbox = async (): Promise<CloudSyncResult> => {
+        const state = get();
+        if (state.syncOutbox.length === 0) return { ok: true };
+        const pending = state.syncOutbox;
+        const result = await replayOutbox(state);
+        if (result.ok) {
+          const replayed = new Set(pending);
+          set((current) => ({
+            syncOutbox: current.syncOutbox.filter((intent) => !replayed.has(intent)),
+          }));
+        }
+        return result;
+      };
+
+      const runCloudSync = (
+        task: () => Promise<CloudSyncResult>,
+        intents?: SyncOutboxIntent | SyncOutboxIntent[]
+      ) => {
         if (get().isOfflineSimulated) {
+          enqueueOutbox(intents);
           set({ syncStatus: 'offline', syncError: null });
           return;
         }
@@ -50,11 +82,22 @@ export const useFitBroStore = create<FitBroStore>()(
                 syncError: null,
                 lastSyncedAt: new Date().toISOString(),
               });
+              if (get().syncOutbox.length > 0) {
+                void flushOutbox().then((outboxRes) => {
+                  if (!outboxRes.ok) {
+                    set({ syncStatus: outboxRes.status, syncError: outboxRes.error });
+                  }
+                });
+              }
+            } else if (isTransientSyncFailure(res)) {
+              enqueueOutbox(intents);
+              set({ syncStatus: res.status, syncError: res.error });
             } else {
               set({ syncStatus: res.status, syncError: res.error });
             }
           })
           .catch((err) => {
+            enqueueOutbox(intents);
             set({
               syncStatus: 'error',
               syncError: err instanceof Error ? err.message : 'Gagal sinkronisasi Supabase.',
@@ -75,6 +118,14 @@ export const useFitBroStore = create<FitBroStore>()(
         if (error || !isRealUserSession(data.session)) {
           if (data.session?.user?.is_anonymous) {
             await supabase.auth.signOut().catch(() => {});
+          }
+          if (get().cloudUserId) {
+            set({
+              authStatus: 'authenticated',
+              syncStatus: 'offline',
+              syncError: 'Mode offline: menampilkan data lokal yang tersimpan.',
+            });
+            return;
           }
           set({ authStatus: 'unauthenticated' });
           return;
@@ -108,10 +159,19 @@ export const useFitBroStore = create<FitBroStore>()(
         ...createCleanStarterState(),
 
         initializeAuthSession: async () => {
+          await hydrationReady;
           try {
             await hydrateSignedInSession(false);
           } catch {
-            set({ authStatus: 'unauthenticated' });
+            if (get().cloudUserId) {
+              set({
+                authStatus: 'authenticated',
+                syncStatus: 'offline',
+                syncError: 'Mode offline: menampilkan data lokal yang tersimpan.',
+              });
+            } else {
+              set({ authStatus: 'unauthenticated' });
+            }
           }
         },
 
@@ -142,6 +202,13 @@ export const useFitBroStore = create<FitBroStore>()(
             return;
           }
           set({ syncStatus: 'syncing', syncError: null });
+
+          const outboxRes = await flushOutbox();
+          if (!outboxRes.ok) {
+            set({ syncStatus: outboxRes.status, syncError: outboxRes.error });
+            return;
+          }
+
           const res = await bootstrapFromSupabase();
           if (res.ok) {
             set((state) => {
@@ -184,14 +251,17 @@ export const useFitBroStore = create<FitBroStore>()(
         ...createBodyNutritionSlice(ctx),
         ...createWorkoutSlice(ctx),
         ...createRecoverySlice(ctx),
+        ...createHealthSlice(ctx),
         ...createAiSlice(ctx),
         ...createSettingsSlice(ctx),
       };
     },
     {
       name: 'fitbro-local-store-v2',
-      storage: createJSONStorage(() => safeStorage),
+      storage: createJSONStorage(() => sqliteStateStorage),
       onRehydrateStorage: () => (rehydrated) => {
+        resolveHydration?.();
+        resolveHydration = null;
         if (!rehydrated) return;
         const freshToday = getLocalDateString();
         rehydrated.todayDate = freshToday;
@@ -200,6 +270,7 @@ export const useFitBroStore = create<FitBroStore>()(
       partialize: (state) => ({
         cloudUserId: state.cloudUserId,
         lastSyncedAt: state.lastSyncedAt,
+        syncOutbox: state.syncOutbox,
         profile: state.profile,
         targets: state.targets,
         notifications: state.notifications,
@@ -218,6 +289,9 @@ export const useFitBroStore = create<FitBroStore>()(
         postureRoutines: state.postureRoutines,
         postureLogs: state.postureLogs,
         recoveryLogs: state.recoveryLogs,
+        healthMetrics: state.healthMetrics,
+        healthLastSyncedAt: state.healthLastSyncedAt,
+        healthPermissionState: state.healthPermissionState,
         complaints: state.complaints,
         aiEvaluations: state.aiEvaluations,
         aiChatSessionId: state.aiChatSessionId,

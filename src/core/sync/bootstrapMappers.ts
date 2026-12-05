@@ -7,6 +7,7 @@ import type {
   DailyModuleRecord,
   ExerciseRecord,
   GymLocationRecord,
+  HealthMetricsRecord,
   HydrationRecord,
   MealItemRecord,
   MealTypeKey,
@@ -75,6 +76,42 @@ export function mapBodyMetrics(rows: AnyRow[]): Record<string, BodyMetricsRecord
     };
   }
   return bodyMetrics;
+}
+
+export function mapHealthMetrics(rows: AnyRow[]): Record<string, HealthMetricsRecord> {
+  const healthMetrics: Record<string, HealthMetricsRecord> = {};
+  for (const row of rows) {
+    const localDate = row.local_date as string;
+    healthMetrics[localDate] = {
+      id: row.id as string,
+      localDate,
+      source: 'health_connect',
+      sleepMinutes: row.sleep_duration_min !== null ? Number(row.sleep_duration_min) : null,
+      sleepLightMinutes: row.sleep_light_min !== null ? Number(row.sleep_light_min) : null,
+      sleepDeepMinutes: row.sleep_deep_min !== null ? Number(row.sleep_deep_min) : null,
+      sleepRemMinutes: row.sleep_rem_min !== null ? Number(row.sleep_rem_min) : null,
+      sleepAwakeMinutes: row.sleep_awake_min !== null ? Number(row.sleep_awake_min) : null,
+      restingHeartRateBpm:
+        row.resting_heart_rate_bpm !== null ? Number(row.resting_heart_rate_bpm) : null,
+      avgHeartRateBpm: row.avg_heart_rate_bpm !== null ? Number(row.avg_heart_rate_bpm) : null,
+      minHeartRateBpm: row.min_heart_rate_bpm !== null ? Number(row.min_heart_rate_bpm) : null,
+      maxHeartRateBpm: row.max_heart_rate_bpm !== null ? Number(row.max_heart_rate_bpm) : null,
+      hrvRmssdMs: row.hrv_rmssd_ms !== null ? Number(row.hrv_rmssd_ms) : null,
+      steps: row.steps !== null ? Number(row.steps) : null,
+      distanceM: row.distance_m !== null ? Number(row.distance_m) : null,
+      activeCaloriesKcal:
+        row.active_calories_kcal !== null ? Number(row.active_calories_kcal) : null,
+      totalCaloriesKcal:
+        row.total_calories_kcal !== null ? Number(row.total_calories_kcal) : null,
+      oxygenSaturationPct:
+        row.oxygen_saturation_pct !== null ? Number(row.oxygen_saturation_pct) : null,
+      respiratoryRateBpm:
+        row.respiratory_rate_bpm !== null ? Number(row.respiratory_rate_bpm) : null,
+      importedAt: (row.imported_at as string | null) ?? new Date().toISOString(),
+      deletedAt: null,
+    };
+  }
+  return healthMetrics;
 }
 
 export function mapNutritionRecords(

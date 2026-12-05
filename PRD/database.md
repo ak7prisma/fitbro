@@ -31,6 +31,7 @@ Dokumen ini mendefinisikan skema database utama pada **Supabase PostgreSQL**, pe
 | `posture_routines` | N:1 dengan `user_id` | Master checklist gerakan postur pagi/malam |
 | `posture_logs` | N:1 dengan `daily_logs` | Realisasi checklist postur harian, durasi/repetisi, dan keluhan |
 | `recovery_logs` | 1:1 dengan `daily_logs` | Durasi tidur, kualitas tidur, energi, kelelahan, hari istirahat |
+| `health_metrics` | 1:1 per `user_id` + `local_date` + `source` | Agregat harian hasil impor Android Health Connect (tidur + stage, HR/RHR/HRV, langkah, jarak, kalori, SpO2, respiratory rate) |
 | `ai_evaluations` | N:1 dengan `user_id` | Hasil evaluasi AI harian, mingguan (7 hari), dan dua mingguan (14 hari) |
 | `ai_chat_sessions` | N:1 dengan `user_id` | Sesi percakapan AI Assistant |
 | `ai_chat_messages` | N:1 dengan `ai_chat_sessions` | Pesan chat, konteks data yang dirujuk, dan usulan aksi yang butuh persetujuan |
@@ -320,6 +321,35 @@ CREATE TABLE recovery_logs (
   deleted_at TIMESTAMPTZ
 );
 
+-- HEALTH METRICS (daily aggregate from Android Health Connect)
+CREATE TABLE health_metrics (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  local_date TEXT NOT NULL CHECK (local_date ~ '^\d{4}-\d{2}-\d{2}$'),
+  source TEXT NOT NULL DEFAULT 'health_connect' CHECK (source IN ('health_connect')),
+  sleep_duration_min INTEGER CHECK (sleep_duration_min >= 0),
+  sleep_light_min INTEGER CHECK (sleep_light_min >= 0),
+  sleep_deep_min INTEGER CHECK (sleep_deep_min >= 0),
+  sleep_rem_min INTEGER CHECK (sleep_rem_min >= 0),
+  sleep_awake_min INTEGER CHECK (sleep_awake_min >= 0),
+  resting_heart_rate_bpm INTEGER CHECK (resting_heart_rate_bpm > 0),
+  avg_heart_rate_bpm INTEGER CHECK (avg_heart_rate_bpm > 0),
+  min_heart_rate_bpm INTEGER CHECK (min_heart_rate_bpm > 0),
+  max_heart_rate_bpm INTEGER CHECK (max_heart_rate_bpm > 0),
+  hrv_rmssd_ms NUMERIC(6,2) CHECK (hrv_rmssd_ms >= 0),
+  steps INTEGER CHECK (steps >= 0),
+  distance_m NUMERIC(10,2) CHECK (distance_m >= 0),
+  active_calories_kcal NUMERIC(8,2) CHECK (active_calories_kcal >= 0),
+  total_calories_kcal NUMERIC(8,2) CHECK (total_calories_kcal >= 0),
+  oxygen_saturation_pct NUMERIC(5,2) CHECK (oxygen_saturation_pct >= 0 AND oxygen_saturation_pct <= 100),
+  respiratory_rate_bpm NUMERIC(5,2) CHECK (respiratory_rate_bpm >= 0),
+  imported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at TIMESTAMPTZ,
+  UNIQUE (user_id, local_date, source)
+);
+
 -- ============================================================
 -- 7. AI EVALUATIONS & AI CHAT
 -- ============================================================
@@ -377,6 +407,7 @@ CREATE INDEX idx_workout_sets_exercise_logged ON workout_sets (user_id, exercise
 CREATE INDEX idx_workout_schedules_user_date ON workout_schedules (user_id, scheduled_date) WHERE deleted_at IS NULL;
 CREATE INDEX idx_posture_logs_user_date ON posture_logs (user_id, local_date) WHERE deleted_at IS NULL;
 CREATE INDEX idx_recovery_logs_user_date ON recovery_logs (user_id, local_date) WHERE deleted_at IS NULL;
+CREATE INDEX idx_health_metrics_user_date ON health_metrics (user_id, local_date) WHERE deleted_at IS NULL;
 CREATE INDEX idx_ai_evaluations_user_period ON ai_evaluations (user_id, eval_type, period_start, period_end) WHERE deleted_at IS NULL;
 ```
 
@@ -417,6 +448,7 @@ bucket_definitions:
       - SELECT * FROM posture_routines WHERE user_id = bucket.user_id
       - SELECT * FROM posture_logs WHERE user_id = bucket.user_id
       - SELECT * FROM recovery_logs WHERE user_id = bucket.user_id
+      - SELECT * FROM health_metrics WHERE user_id = bucket.user_id
       - SELECT * FROM ai_evaluations WHERE user_id = bucket.user_id
       - SELECT * FROM ai_chat_sessions WHERE user_id = bucket.user_id
       - SELECT * FROM ai_chat_messages WHERE user_id = bucket.user_id
@@ -435,4 +467,5 @@ bucket_definitions:
 1. **Seed Data Awal**: Saat `user_profiles` pertama kali dibuat, otomatis seed daftar `exercises` standar untuk ke-16 kelompok otot serta contoh `posture_routines` pagi/malam agar user bisa langsung mencatat tanpa setup panjang.
 2. **Stale Marker**: Setiap operasi `INSERT/UPDATE/SOFT_DELETE` pada `body_metrics`, `meals`, `meal_items`, `hydration_logs`, `workout_sessions`, `workout_sets`, `posture_logs`, atau `recovery_logs` pada `local_date = D` wajib menjalankan update lokal:
    `UPDATE ai_evaluations SET is_stale = 1, updated_at = ? WHERE period_start <= D AND period_end >= D AND deleted_at IS NULL;`
+3. **Health Metrics Import**: `health_metrics` hanya diisi dari Health Connect dan tidak diedit manual. Nilai yang tidak tersedia disimpan `NULL`, bukan `0`. Impor bersifat idempoten lewat `UNIQUE (user_id, local_date, source)`. Saat menampilkan recovery, isian manual `recovery_logs` selalu menang; `health_metrics` hanya mengisi field yang masih kosong.
 3. **Penghapusan Data dengan Konfirmasi**: Fitur hapus data (per item atau reset seluruh data) wajib melalui modal konfirmasi eksplisit di UI sebelum menulis `deleted_at`.

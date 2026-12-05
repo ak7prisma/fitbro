@@ -85,7 +85,7 @@ function syncChangedSchedules(
       if (!res.ok) return res;
     }
     return { ok: true };
-  });
+  }, changed.map((sch) => ({ kind: 'workoutSchedule' as const, localDate: sch.localDate })));
 }
 
 export function createWorkoutTemplateSlice({
@@ -106,7 +106,10 @@ export function createWorkoutTemplateSlice({
         gymLocations: [...state.gymLocations, newLoc],
         activeLocationId: newLoc.id,
       }));
-      runCloudSync(() => syncGymLocationToCloud(newLoc));
+      runCloudSync(() => syncGymLocationToCloud(newLoc), {
+        kind: 'gymLocation',
+        id: newLoc.id,
+      });
     },
 
     addCustomExercise: (input) => {
@@ -122,7 +125,10 @@ export function createWorkoutTemplateSlice({
       set((state) => ({
         exercises: [newEx, ...state.exercises],
       }));
-      runCloudSync(() => syncExerciseToCloud(newEx));
+      runCloudSync(() => syncExerciseToCloud(newEx), {
+        kind: 'exercise',
+        id: newEx.id,
+      });
     },
 
     saveWeekdayTemplate: (weekday, slotInput) => {
