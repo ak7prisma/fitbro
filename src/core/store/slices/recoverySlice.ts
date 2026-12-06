@@ -1,3 +1,5 @@
+import { dailyLogsRepository } from '../../db/dailyLogsRepository';
+import { recoveryRepository } from '../../../features/recovery/repositories/recoveryRepository';
 import { syncPostureToCloud, syncRecoveryToCloud } from '../../sync/supabaseSync';
 import { generateUuid } from '../../utils/uuid';
 import type { ModuleStatus, PostureDayRecord, RecoveryDayRecord } from '../seedData';
@@ -15,8 +17,22 @@ type RecoverySlice = Pick<
 >;
 
 export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): RecoverySlice {
+  const handlePowerSyncRecovery = async (localDate: string, nextRec: RecoveryDayRecord) => {
+    const userId = get().cloudUserId;
+    if (!userId) return;
+
+    try {
+      const dailyLogId = await dailyLogsRepository.ensureDailyLog(userId, localDate);
+      await recoveryRepository.save(userId, dailyLogId, localDate, nextRec);
+      await dailyLogsRepository.updateModuleStatus(dailyLogId, 'recovery', 'completed');
+    } catch (err) {
+      console.error('PowerSync recovery save error:', err);
+    }
+  };
+
   return {
     togglePostureRoutine: (localDate, routineId) => {
+      // ... posture not yet implemented in repository ...
       const check = ensureEditPermission(localDate, get().todayDate);
       if (!check.ok) return check;
       const now = new Date().toISOString();
@@ -122,6 +138,8 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
 
+      void handlePowerSyncRecovery(localDate, nextRec);
+
       runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, 'completed'), {
         kind: 'recovery',
         localDate,
@@ -153,6 +171,8 @@ export function createRecoverySlice({ set, get, runCloudSync }: SliceContext): R
         }),
         aiEvaluations: markEvaluationsStaleForDate(state.aiEvaluations, localDate),
       }));
+
+      void handlePowerSyncRecovery(localDate, nextRec);
 
       runCloudSync(() => syncRecoveryToCloud(localDate, nextRec, nextStatus), {
         kind: 'recovery',
