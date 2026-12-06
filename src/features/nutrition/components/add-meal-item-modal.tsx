@@ -13,10 +13,12 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
-import { parseNullableDecimal } from '@/core/utils/format';
-import { requestFoodPhotoEstimate } from '@/services/ai/geminiClient';
+import { formatNutrition, parseNullableDecimal } from '@/core/utils/format';
+import { calculateFoodNutrition } from '@/features/nutrition/services/nutritionCalculator';
+import { requestFoodDetection } from '@/services/ai/geminiClient';
 import { Tone } from '@/theme/tokens';
 
+import { DetectedFoodReviewList, type DetectionReviewRow } from './detected-food-review-list';
 import {
   MealPhotoEstimatorCard,
   type MealAiEstimateMeta,
@@ -65,7 +67,7 @@ const MACRO_INPUT_ROWS: [
       name: 'caloriesText',
       label: 'Kalori (kcal)',
       a11y: 'Kalori makanan',
-      keyboardType: 'number-pad',
+      keyboardType: 'decimal-pad',
     },
     {
       name: 'proteinText',
@@ -89,6 +91,10 @@ const MACRO_INPUT_ROWS: [
     },
   ],
 ];
+
+function makeRowId(): string {
+  return `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 function AddMealItemContent({
   mealType,
@@ -115,6 +121,7 @@ function AddMealItemContent({
   const [pendingEditPayload, setPendingEditPayload] = useState<
     Parameters<AddMealItemModalProps['onSaveItem']>[0] | null
   >(null);
+  const [detectionRows, setDetectionRows] = useState<DetectionReviewRow[]>([]);
 
   const {
     control,
@@ -180,6 +187,55 @@ function AddMealItemContent({
     }
   };
 
+  const syncFormFromRows = (rows: DetectionReviewRow[]) => {
+    const names = rows.map((row) => row.label.trim()).filter(Boolean).join(', ');
+    setValue('foodName', names || 'Makanan');
+
+    let calories = 0;
+    let proteinG = 0;
+    let carbsG = 0;
+    let fatG = 0;
+    let hasCalculated = false;
+
+    for (const row of rows) {
+      const grams = parseNullableDecimal(row.gramsText);
+      if (grams === null || Number.isNaN(grams)) continue;
+      const result = calculateFoodNutrition({
+        confirmedWeightG: grams,
+        per100g: row.per100g,
+        mappingStatus: row.mappingStatus,
+      });
+      if (!result.amount) continue;
+      calories += result.amount.caloriesKcal;
+      proteinG += result.amount.proteinG;
+      carbsG += result.amount.carbsG;
+      fatG += result.amount.fatG;
+      hasCalculated = true;
+    }
+
+    const baselineCalories = hasCalculated ? formatNutrition(calories) : '';
+    const baselineProtein = hasCalculated ? formatNutrition(proteinG) : '';
+    const baselineCarbs = hasCalculated ? formatNutrition(carbsG) : '';
+    const baselineFat = hasCalculated ? formatNutrition(fatG) : '';
+
+    setValue('caloriesText', baselineCalories);
+    setValue('proteinText', baselineProtein);
+    setValue('carbsText', baselineCarbs);
+    setValue('fatText', baselineFat);
+
+    setAiMeta((previous) => ({
+      confidence: previous?.confidence ?? 'Sedang',
+      rangeLabel: `${rows.length} deteksi`,
+      limitationsNote:
+        previous?.limitationsNote ??
+        'Isi berat gram per makanan. Nilai gizi dihitung dari berat yang Anda konfirmasi dan referensi TKPI. Periksa sebelum menyimpan.',
+      baselineCalories,
+      baselineProtein,
+      baselineCarbs,
+      baselineFat,
+    }));
+  };
+
   const handleRequestAiPreview = async () => {
     if (!localPhotoUri) {
       setAiError('Pilih atau ambil foto makanan terlebih dahulu sebelum analisis AI.');
@@ -188,47 +244,106 @@ function AddMealItemContent({
     setAiLoading(true);
     setAiError(null);
     try {
-      const estimate = await requestFoodPhotoEstimate(localPhotoUri);
-      const primary = estimate.items[0];
-      const totalCal = Math.round(estimate.items.reduce((s, i) => s + i.calories, 0));
-      const minCal = Math.round(estimate.items.reduce((s, i) => s + i.calories_min, 0));
-      const maxCal = Math.round(estimate.items.reduce((s, i) => s + i.calories_max, 0));
-      const totalPro = Number(estimate.items.reduce((s, i) => s + i.protein_g, 0).toFixed(1));
-      const totalCarb = Number(estimate.items.reduce((s, i) => s + i.carbs_g, 0).toFixed(1));
-      const totalFat = Number(estimate.items.reduce((s, i) => s + i.fat_g, 0).toFixed(1));
+      const result = await requestFoodDetection(localPhotoUri);
+      if (result.detections.length === 0) {
+        setAiPreviewGenerated(false);
+        setDetectionRows([]);
+        setAiMeta(null);
+        setAiError(result.limitations_note || 'Tidak ada makanan yang terdeteksi. Gunakan input manual.');
+        return;
+      }
 
-      setValue('foodName', estimate.items.map((i) => i.food_name).join(', ') || primary.food_name);
-      setValue('portionLabel', primary.portion_label);
-      setValue('caloriesText', String(totalCal));
-      setValue('proteinText', String(totalPro));
-      setValue('carbsText', String(totalCarb));
-      setValue('fatText', String(totalFat));
+      const rows: DetectionReviewRow[] = result.detections.map((detection, index) => ({
+        id: `det-${index + 1}`,
+        label: detection.class_name,
+        originalClass: detection.class_name,
+        confidence: detection.confidence,
+        gramsText: '',
+        mappingStatus: detection.tkpi_mapping.status,
+        tkpiName: detection.tkpi_mapping.tkpi_name,
+        tkpiCode: detection.tkpi_mapping.tkpi_code,
+        notes: detection.tkpi_mapping.notes,
+        per100g: detection.nutrition_per_100g ?? null,
+      }));
+
+      const avgConfidence =
+        result.detections.reduce((sum, detection) => sum + detection.confidence, 0) /
+        result.detections.length;
+      const confidenceLabel =
+        avgConfidence >= 0.75 ? 'Tinggi' : avgConfidence >= 0.45 ? 'Sedang' : 'Rendah';
 
       setAiMeta({
-        confidence:
-          estimate.confidence === 'high'
-            ? 'Tinggi'
-            : estimate.confidence === 'medium'
-              ? 'Sedang'
-              : 'Rendah',
-        rangeLabel: `${minCal}-${maxCal} kcal`,
-        limitationsNote: estimate.limitations_note,
-        baselineCalories: String(totalCal),
-        baselineProtein: String(totalPro),
-        baselineCarbs: String(totalCarb),
-        baselineFat: String(totalFat),
+        confidence: confidenceLabel,
+        rangeLabel: `${rows.length} deteksi`,
+        limitationsNote: `${result.limitations_note} Isi berat gram per item dan periksa nilai gizi sebelum menyimpan.`,
+        baselineCalories: '',
+        baselineProtein: '',
+        baselineCarbs: '',
+        baselineFat: '',
       });
+      setDetectionRows(rows);
       setAiPreviewGenerated(true);
-    } catch (err) {
-      setAiError(
-        err instanceof Error ? err.message : 'Gagal menganalisis foto makanan dengan Gemini.'
+      syncFormFromRows(rows);
+      setAiMeta((previous) =>
+        previous
+          ? {
+              ...previous,
+              limitationsNote: `${result.limitations_note} Isi berat gram per item dan periksa nilai gizi sebelum menyimpan.`,
+              rangeLabel: `${rows.length} deteksi`,
+              confidence: confidenceLabel,
+            }
+          : previous
       );
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Gagal menganalisis foto makanan.');
     } finally {
       setAiLoading(false);
     }
   };
 
+  const updateRow = (id: string, patch: Partial<DetectionReviewRow>) => {
+    const nextRows = detectionRows.map((row) => (row.id === id ? { ...row, ...patch } : row));
+    setDetectionRows(nextRows);
+    syncFormFromRows(nextRows);
+  };
+
+  const removeRow = (id: string) => {
+    const nextRows = detectionRows.filter((row) => row.id !== id);
+    setDetectionRows(nextRows);
+    syncFormFromRows(nextRows);
+  };
+
+  const addManualRow = () => {
+    const nextRows: DetectionReviewRow[] = [
+      ...detectionRows,
+      {
+        id: makeRowId(),
+        label: 'Makanan manual',
+        originalClass: 'Manual',
+        confidence: 1,
+        gramsText: '',
+        mappingStatus: 'unmapped',
+        tkpiName: null,
+        tkpiCode: null,
+        notes: 'Input manual. Isi nama, berat, dan nilai gizi sesuai sumber Anda.',
+        per100g: null,
+      },
+    ];
+    setDetectionRows(nextRows);
+    setAiPreviewGenerated(true);
+    syncFormFromRows(nextRows);
+  };
+
   const onSubmit = handleSubmit((values) => {
+    const invalidRow = detectionRows.find((row) => {
+      const grams = parseNullableDecimal(row.gramsText);
+      return Number.isNaN(grams);
+    });
+    if (invalidRow) {
+      setError('portionLabel', { message: 'Berat gram hasil deteksi harus angka >= 0' });
+      return;
+    }
+
     const calories = parseNullableDecimal(values.caloriesText);
     const proteinG = parseNullableDecimal(values.proteinText);
     const carbsG = parseNullableDecimal(values.carbsText);
@@ -247,20 +362,29 @@ function AddMealItemContent({
       }
     }
 
+    const detectedGrams = detectionRows.reduce<number>((total, row) => {
+      const grams = parseNullableDecimal(row.gramsText);
+      return grams === null || Number.isNaN(grams) ? total : total + grams;
+    }, 0);
+    const rowsCorrected = detectionRows.some((row) => row.label.trim() !== row.originalClass);
     const wasCorrected =
-      aiPreviewGenerated &&
-      Boolean(aiMeta) &&
-      (values.caloriesText !== aiMeta?.baselineCalories ||
-        values.proteinText !== aiMeta?.baselineProtein ||
-        values.carbsText !== aiMeta?.baselineCarbs ||
-        values.fatText !== aiMeta?.baselineFat);
+      rowsCorrected ||
+      (aiPreviewGenerated &&
+        Boolean(aiMeta) &&
+        (values.caloriesText !== aiMeta?.baselineCalories ||
+          values.proteinText !== aiMeta?.baselineProtein ||
+          values.carbsText !== aiMeta?.baselineCarbs ||
+          values.fatText !== aiMeta?.baselineFat));
 
     const payload: Parameters<AddMealItemModalProps['onSaveItem']>[0] = {
       id: editingItem?.id,
       mealType: editingItem?.mealType ?? mealType,
       foodName: values.foodName.trim(),
       portionLabel: values.portionLabel.trim() || null,
-      portionGrams: editingItem?.portionGrams ?? null,
+      portionGrams:
+        mode === 'photo' && aiPreviewGenerated && detectedGrams > 0
+          ? detectedGrams
+          : (editingItem?.portionGrams ?? null),
       calories: calories !== null ? Math.round(calories) : null,
       proteinG,
       carbsG,
@@ -308,6 +432,17 @@ function AddMealItemContent({
           />
         ) : null}
 
+        {mode === 'photo' && aiPreviewGenerated ? (
+          <DetectedFoodReviewList
+            rows={detectionRows}
+            isReadOnly={isReadOnly}
+            onChangeLabel={(id, label) => updateRow(id, { label })}
+            onChangeGrams={(id, gramsText) => updateRow(id, { gramsText })}
+            onRemove={removeRow}
+            onAddManual={addManualRow}
+          />
+        ) : null}
+
         <View className="gap-3 pb-4">
           <View>
             <Text className="mb-1.5 text-xs font-semibold text-muted-foreground">
@@ -348,6 +483,9 @@ function AddMealItemContent({
                 />
               )}
             />
+            {errors.portionLabel ? (
+              <Text className="mt-1 text-2xs text-red-400">{errors.portionLabel.message}</Text>
+            ) : null}
           </View>
 
           {MACRO_INPUT_ROWS.map((row, rowIdx) => (

@@ -7,44 +7,7 @@ import {
 import {
   AiChatResponseSchema,
   AiEvaluateResponseSchema,
-  FoodEstimateResponseSchema,
 } from '@/services/ai/schemas';
-
-const FOOD_RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    items: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          food_name: { type: 'STRING' },
-          portion_label: { type: 'STRING' },
-          portion_grams: { type: 'NUMBER', nullable: true },
-          calories: { type: 'NUMBER' },
-          calories_min: { type: 'NUMBER' },
-          calories_max: { type: 'NUMBER' },
-          protein_g: { type: 'NUMBER' },
-          carbs_g: { type: 'NUMBER' },
-          fat_g: { type: 'NUMBER' },
-        },
-        required: [
-          'food_name',
-          'portion_label',
-          'calories',
-          'calories_min',
-          'calories_max',
-          'protein_g',
-          'carbs_g',
-          'fat_g',
-        ],
-      },
-    },
-    confidence: { type: 'STRING', enum: ['low', 'medium', 'high'] },
-    limitations_note: { type: 'STRING' },
-  },
-  required: ['items', 'confidence', 'limitations_note'],
-};
 
 const EVAL_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -107,38 +70,13 @@ export async function POST(request: Request): Promise<Response> {
     const action = body.action;
 
     if (action === 'food-estimate') {
-      const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
-      const mimeType = typeof body.mimeType === 'string' ? body.mimeType : 'image/jpeg';
-      const userHint = typeof body.userHint === 'string' ? body.userHint : '';
-
-      if (!imageBase64) {
-        return Response.json(
-          { error: 'Gambar belum dilampirkan untuk dianalisis.' },
-          { status: 400 }
-        );
-      }
-
-      const { raw } = await callGeminiJsonWithFallback({
-        apiKey,
-        models: GEMINI_LITE_FALLBACK_CHAIN,
-        systemInstruction:
-          'Kamu adalah asisten estimasi nutrisi FitBro dalam bahasa Indonesia. Analisis foto makanan yang diberikan secara jujur. Nyatakan keterbatasan porsi atau sudut foto pada limitations_note. Jangan mengarang angka di luar tampilan visual.',
-        parts: [
-          {
-            inline_data: {
-              mime_type: mimeType,
-              data: imageBase64,
-            },
-          },
-          {
-            text: `Estimasi komponen makanan, porsi, kalori (serta rentang min-max), protein, karbohidrat, dan lemak.${userHint ? ` Catatan user: ${userHint}` : ''}`,
-          },
-        ],
-        responseSchema: FOOD_RESPONSE_SCHEMA,
-      });
-
-      const parsed = FoodEstimateResponseSchema.parse(raw);
-      return Response.json(parsed);
+      return Response.json(
+        {
+          error:
+            'Endpoint food-estimate lokal lama dinonaktifkan. Gunakan Supabase Edge Function ai-food-estimate (YOLO) untuk food recognition.',
+        },
+        { status: 410 }
+      );
     }
 
     if (action === 'evaluate') {

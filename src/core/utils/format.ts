@@ -27,3 +27,13 @@ export function parseNullableDecimal(raw: string): number | null {
   const parsed = Number(trimmed.replace(',', '.'));
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : Number.NaN;
 }
+
+/** Format nutrient amount for input fields; empty when unknown. */
+export function formatNutrition(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '';
+  const rounded = Math.round((value + Number.EPSILON) * 100) / 100;
+  return rounded.toLocaleString('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
