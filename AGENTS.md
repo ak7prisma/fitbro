@@ -75,7 +75,7 @@ Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before dec
 | Form & Validasi | **React Hook Form** + **Zod** | `@hookform/resolvers/zod`. Zod menjadi single source of truth untuk validasi form, DTO, dan respons JSON AI. |
 | State Management | **Zustand** | Mengelola UI state global, filter aktif, dan status sinkronisasi dengan middleware persist & immer. |
 | Cloud DB | **Supabase PostgreSQL** | Skema dikelola melalui file SQL migration di `supabase/migrations/` dengan RLS ketat. |
-| Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Target akhir: semua baca/tulis data client lewat PowerSync SQLite. Implementasi v1 saat ini: Zustand persist ke **`expo-sqlite/kv-store`** + `syncOutbox` (intent tulis offline) yang di-flush sebelum pull cloud. Jangan hapus outbox tanpa menggantinya dengan replay PowerSync. |
+| Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Target akhir: semua baca/tulis data client lewat PowerSync SQLite. Implementasi v1 saat ini: **PowerSync aktif** (Zustand persist tetap dipakai untuk UI state, tapi data sinkronisasi utama mengalir melalui PowerSync). |
 | File Storage | **Supabase Storage** + Expo FileSystem | Foto makanan disimpan terkompresi di lokal terlebih dahulu, lalu disinkronkan via upload queue terpisah ke bucket `food-photos`. |
 | Backend & Serverless | **Supabase Edge Functions** (Deno/TypeScript) | Backend proxy untuk AI, rate limiting, dan validasi server-side. **Dilarang keras** menaruh API key LLM di client. |
 | AI Model | **Google Gemini** | **Gemini 2.5 Flash** (Vision multimodal & evaluasi harian/mingguan) dan **Gemini 2.5 Pro** (analisis komparasi 14 hari & AI chat) via `@google/genai` di Edge Functions. |

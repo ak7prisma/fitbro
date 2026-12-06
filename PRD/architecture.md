@@ -97,7 +97,7 @@ Sesuai kebutuhan v1, pengguna tidak melihat halaman login, tetapi data di cloud 
 4. **Indikator Status Sync**:
    - Zustand store (`useSyncStore`) memantau status PowerSync (`connected`, `uploading`, `downloading`, `offline`, `error`) serta antrean foto makanan, lalu menampilkannya via shadcn status badge (ikon Lucide + label teks).
 
-> **Implementasi v1 saat ini (transisi)**: layer lokal memakai Zustand `persist` ke **SQLite** (`expo-sqlite/kv-store`) dan `syncOutbox` berisi intent tulis yang dapat diputar ulang (per record/tanggal). Sebelum menarik data cloud, outbox di-flush lebih dulu agar perubahan offline tidak tertimpa. Saat offline tanpa sesi valid, aplikasi tetap bisa dibuka memakai data lokal. PowerSync penuh tetap menjadi target arsitektur berikutnya.
+> **Implementasi v1**: Menggunakan **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) sebagai lapisan sinkronisasi utama. Semua data log harian disimpan di SQLite lokal dan disinkronkan otomatis ke Supabase PostgreSQL. Arsitektur ini menggantikan sistem outbox manual sebelumnya untuk skalabilitas dan integritas data yang lebih baik.
 
 ---
 

@@ -62,7 +62,7 @@ Dibangun dengan **React Native + Expo** menggunakan **Expo Router**, **NativeWin
 Prinsip inti: **sistem menghitung, AI menafsirkan dan menyarankan.**
 
 - **Deterministic First** — total kalori, volume latihan, PR, dan rata-rata tidur dihitung oleh *pure functions* di `src/core/engine/` dan `features/*/services/`, bukan oleh AI.
-- **Offline-First** — state lokal dipersist ke **SQLite** (`expo-sqlite/kv-store`), dan setiap tulisan saat offline masuk ke **outbox** berisi intent yang dapat diputar ulang. Saat online, outbox di-flush lebih dulu lalu data cloud ditarik, sehingga perubahan offline tidak tertimpa. Aplikasi juga bisa dibuka tanpa sesi valid menggunakan data lokal. PowerSync penuh sesuai PRD masih direncanakan (lihat [Status Implementasi](#status-implementasi)).
+- **Offline-First** — data harian dipersist ke **PowerSync SQLite** lokal. Semua baca/tulis melalui PowerSync yang otomatis menyinkronkan data ke Supabase saat online. Aplikasi bisa dibuka tanpa internet menggunakan data lokal. (Zustand tetap digunakan untuk UI state non-persistent).
 - **AI Second** — hanya menerima metrik yang sudah teragregasi, mengembalikan JSON terstruktur, dan tidak pernah mengubah jadwal tanpa persetujuan eksplisit pengguna.
 - **Keamanan** — API key Gemini tidak boleh berada di client; pemanggilan AI melalui proxy server (Expo API route / Supabase Edge Functions) dan RLS ketat di setiap tabel.
 
@@ -231,8 +231,7 @@ Spesifikasi lengkap: [`PRD/design.md`](./PRD/design.md).
 | Backup/Restore JSON | ✅ |
 | AI Hub & chat dengan fallback lokal | ✅ (proxy Edge Function formal menyusul) |
 | Skema PostgreSQL, RLS, sync rules | ✅ |
-| SQLite lokal (`expo-sqlite/kv-store`) + outbox tulis offline | ✅ |
-| PowerSync sebagai lapisan replika dua arah (per PRD) | ⏳ direncanakan |
+| PowerSync + SQLite sebagai lapisan offline (per PRD) | ✅ |
 | Export CSV/PDF & social sharing | ⏳ direncanakan |
 
 Roadmap task per sprint: [`PRD/task.md`](./PRD/task.md).
