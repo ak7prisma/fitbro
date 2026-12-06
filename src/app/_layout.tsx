@@ -16,6 +16,7 @@ import { AppState } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { isRealUserSession } from '@/core/auth/authService';
 import { getSupabaseClient } from '@/core/auth/supabaseClient';
+import { initializePowerSync } from '@/core/db/powersync';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 
 SplashScreen.preventAutoHideAsync();
@@ -42,6 +43,7 @@ export default function RootLayout() {
   const rootNavigationState = useRootNavigationState();
 
   useEffect(() => {
+    void initializePowerSync();
     void initializeAuthSession();
     const supabase = getSupabaseClient();
     if (!supabase) return;

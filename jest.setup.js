@@ -37,3 +37,38 @@ jest.mock('react-native-health-connect', () => ({
   readRecords: jest.fn(async () => ({ records: [] })),
   openHealthConnectSettings: jest.fn(),
 }));
+
+jest.mock('@powersync/react-native', () => {
+  class MockTable {
+    constructor(columns) {
+      this.columns = columns;
+    }
+  }
+  class MockSchema {
+    constructor(tables) {
+      this.tables = tables;
+    }
+  }
+  class MockPowerSyncDatabase {
+    async init() {}
+    async connect() {}
+    async execute() {}
+    async get() {
+      return null;
+    }
+    async getCrudBatch() {
+      return null;
+    }
+  }
+  return {
+    PowerSyncDatabase: MockPowerSyncDatabase,
+    AbstractPowerSyncDatabase: class {},
+    Schema: MockSchema,
+    Table: MockTable,
+    column: {
+      text: 'text',
+      integer: 'integer',
+      real: 'real',
+    },
+  };
+});
