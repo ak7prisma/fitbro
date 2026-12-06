@@ -1,0 +1,43 @@
+{
+  "source": "https://huggingface.co/wuriyanto/yolo8-indonesian-food-detection-v1",
+  "weight_file": "model.pt",
+  "local_path": "indonesian_food_yolov8n.pt",
+  "class_count": 12,
+  "class_names": {
+    "0": "Ayam Goreng",
+    "1": "Bakso",
+    "2": "Capcay",
+    "3": "Mie Goreng",
+    "4": "Nasi Goreng",
+    "5": "Pempek",
+    "6": "Rendang Sapi",
+    "7": "Sate",
+    "8": "Tahu Goreng",
+    "9": "Tempe Goreng",
+    "10": "Terong Balado",
+    "11": "Tumis Kangkung"
+  },
+  "repo_config": {
+    "model_type": "yolov8",
+    "framework": "ultralytics",
+    "task": "object-detection",
+    "num_classes": 12,
+    "names": [
+      "Ayam Goreng",
+      "Bakso",
+      "Capcay",
+      "Mie Goreng",
+      "Nasi Goreng",
+      "Pempek",
+      "Rendang Sapi",
+      "Sate",
+      "Tahu Goreng",
+      "Tempe Goreng",
+      "Terong Balado",
+      "Tumis Kangkung"
+    ],
+    "trained_epochs": 50,
+    "img_size": 640
+  },
+  "note": "Pretrained model only. No training or fine-tuning performed."
+}

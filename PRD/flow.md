@@ -57,7 +57,7 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
 
 ---
 
-## 4. Nutrition Tracker & AI Food Photo Estimation (Google Gemini)
+## 4. Nutrition Tracker & Food Photo Recognition (YOLO + TKPI)
 
 ### A. Input Manual & Hidrasi
 1. User memilih kategori makan (sarapan, makan siang, makan malam, cemilan, minuman).
@@ -65,22 +65,22 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
 3. Quick-add hidrasi dengan chip tombol shadcn (+250 ml / +500 ml air).
 4. Total kalori, protein, karbohidrat, dan lemak dihitung seketika oleh deterministic pure function (bukan AI).
 
-### B. Input via Foto Makanan (Opt-In Google Gemini 2.5 Flash)
+### B. Input via Foto Makanan (Opt-In YOLO Server-Side)
 1. User mengambil atau memilih foto (`Expo ImagePicker`).
 2. Foto dikompresi ke JPEG maks 1024px (`Expo ImageManipulator`) dan disimpan di direktori lokal (`Expo FileSystem`).
 3. **Pratinjau Foto & Opsi Eksplisit**:
-   - Foto **tidak langsung dikirim** ke server demi privasi pengguna.
-   - User disajikan dua tombol aksi:
-     - **"Analisis dengan Gemini AI"** (opt-in eksplisit).
-     - **"Simpan Foto Saja (Input Manual)"**.
-4. **Alur Analisis AI (Jika Dipilih)**:
-   - **Kondisi Offline**: Ubah `ai_status = 'pending_online'`. User diberi tahu analisis dapat dilanjutkan saat online.
-   - **Kondisi Online**: Tampilkan skeleton loading shadcn → kirim gambar ke Edge Function `ai-food-estimate` → Edge Function memanggil **Google Gemini 2.5 Flash** (Vision multimodal dengan schema JSON terstruktur).
-   - Gemini mengembalikan daftar makanan terdeteksi, perkiraan porsi, rentang kalori/makro (min-max), tingkat keyakinan (*confidence*), dan catatan keterbatasan jika foto buram.
-5. **Review & Koreksi User**:
-   - Hasil estimasi ditampilkan dalam kartu shadcn dengan label transparan **"Estimasi AI — mohon periksa dan sesuaikan"**.
-   - User dapat mengedit angka kalori/makro sebelum menyimpan. Jika diedit, sistem menandai `is_user_corrected = true`.
-   - Menekan **"Simpan ke Log"** menyimpan item ke SQLite lokal; foto masuk antrean `MediaUploadQueue` untuk diunggah ke Supabase Storage.
+   - Foto **tidak langsung dikirim** ke server.
+   - User memilih aksi eksplisit: **"Analisis Foto Makanan"** atau **"Simpan Foto Saja (Input Manual)"**.
+4. **Alur Analisis (Jika Dipilih)**:
+   - **Offline**: set `ai_status = 'pending_online'` dan tampilkan info bahwa analisis dilanjutkan saat online.
+   - **Online**: loading state → kirim gambar ke Edge Function `ai-food-estimate` (JWT) → Edge Function mem-proxy ke FastAPI YOLO service (`ml/food_recognition/`) → YOLO mengembalikan `class_name`, `confidence`, `bbox`.
+   - Edge Function memetakan class ke TKPI 2017 (status `exact|approximate|unmapped`) dan mengembalikan JSON tervalidasi.
+5. **Review & Koreksi User (Wajib)**:
+   - Tampilkan hasil deteksi sebagai daftar item: label makanan, confidence, bbox (overlay jika tersedia), status mapping TKPI.
+   - User dapat: mengoreksi label, menghapus deteksi salah, menambah makanan manual, dan memasukkan/mengedit berat (gram).
+   - Nutrisi dihitung deterministik: `nutrient_amount = (confirmed_weight_g / 100) * nutrient_per_100g`.
+   - Jika berat/mapping belum pasti, tampilkan label **"Estimasi — periksa dan sesuaikan"** (bukan nilai pasti).
+   - Tombol **"Simpan ke Log"** menyimpan item terkonfirmasi ke SQLite lokal; foto masuk antrean upload Supabase Storage.
 
 ---
 
@@ -108,7 +108,7 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
 
 ## 6. Evaluasi Berkala AI & AI Chat (Google Gemini + Human-in-the-Loop)
 
-Semua evaluasi dikirim ke Supabase Edge Functions yang memanggil model **Google Gemini**:
+Evaluasi dan chat non-food dikirim ke Supabase Edge Functions yang memanggil model **Google Gemini** (food recognition sudah menggunakan YOLO di `ml/food_recognition/` dan tidak memakai Gemini Vision):
 
 ### A. Daily Evaluation (Gemini 2.5 Flash)
 - Dijalankan on-demand dari tab AI.

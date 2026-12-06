@@ -1,0 +1,150 @@
+﻿{
+  "source": {
+    "name": "Tabel Komposisi Pangan Indonesia (TKPI) 2017",
+    "publisher": "Kementerian Kesehatan RI, Direktorat Jenderal Kesehatan Masyarakat, Direktorat Gizi Masyarakat",
+    "year": 2017,
+    "reference_url": "https://repository.kemkes.go.id/book/777",
+    "extraction_source_url": "https://repository.stikespersadanabire.ac.id/assets/upload/files/docs_1634523137.pdf",
+    "notes": "Subset for YOLO Indonesian food classes. Values are per 100 g BDD as listed in TKPI 2017. Some YOLO classes have no exact TKPI dish name; those are marked approximate or unmapped and must not be presented as exact nutrition."
+  },
+  "foods": [
+    {
+      "id": "tkpi-ap086-mie-bakso",
+      "tkpi_code": "AP086",
+      "name_id": "Mie bakso",
+      "name_en": "Meatball noodles",
+      "source_page": 20,
+      "per_100g": { "calories_kcal": 114, "protein_g": 5.3, "carbs_g": 16.4, "fat_g": 3.0 }
+    },
+    {
+      "id": "tkpi-dp030-cap-cai-sayur",
+      "tkpi_code": "DP030",
+      "name_id": "Cap cai, sayur",
+      "name_en": "Stir-fried mixed vegetables (cap cai)",
+      "source_page": 42,
+      "per_100g": { "calories_kcal": 97, "protein_g": 5.8, "carbs_g": 4.2, "fat_g": 6.3 }
+    },
+    {
+      "id": "tkpi-fp062-rendang-sapi",
+      "tkpi_code": "FP062",
+      "name_id": "Rendang sapi, masakan",
+      "name_en": "Beef rendang (cooked)",
+      "source_page": 54,
+      "per_100g": { "calories_kcal": 193, "protein_g": 22.6, "carbs_g": 7.8, "fat_g": 7.9 }
+    },
+    {
+      "id": "tkpi-cp062-tahu-goreng",
+      "tkpi_code": "CP062",
+      "name_id": "Tahu goreng",
+      "name_en": "Fried tofu",
+      "source_page": 32,
+      "per_100g": { "calories_kcal": 115, "protein_g": 9.7, "carbs_g": 2.5, "fat_g": 8.5 }
+    },
+    {
+      "id": "tkpi-cp076-tempe-kedelai-murni-goreng",
+      "tkpi_code": "CP076",
+      "name_id": "Tempe kedelai murni, goreng",
+      "name_en": "Fried pure soybean tempeh",
+      "source_page": 32,
+      "per_100g": { "calories_kcal": 336, "protein_g": 20.0, "carbs_g": 7.8, "fat_g": 24.4 }
+    },
+    {
+      "id": "tkpi-dp013-kangkung-kukus",
+      "tkpi_code": "DP013",
+      "name_id": "Kangkung, kukus",
+      "name_en": "Steamed water spinach",
+      "source_page": 41,
+      "per_100g": { "calories_kcal": 30, "protein_g": 3.2, "carbs_g": 4.7, "fat_g": 0.7 }
+    },
+    {
+      "id": "tkpi-fp028-ayam-goreng-mbok-berek-dada",
+      "tkpi_code": "FP028",
+      "name_id": "Ayam goreng mbok berek, dada",
+      "name_en": "Fried chicken breast (Mbok Berek)",
+      "source_page": 52,
+      "per_100g": { "calories_kcal": 295, "protein_g": 39.2, "carbs_g": 1.0, "fat_g": 13.6 }
+    },
+    {
+      "id": "tkpi-gp077-pempek-adaan",
+      "tkpi_code": "GP077",
+      "name_id": "Pempek adaan, masakan",
+      "name_en": "Pempek adaan (cooked)",
+      "source_page": 62,
+      "per_100g": { "calories_kcal": 162, "protein_g": 4.9, "carbs_g": 27.8, "fat_g": 3.0 }
+    }
+  ],
+  "model_class_mappings": [
+    {
+      "model_class": "Ayam Goreng",
+      "mapping_status": "approximate",
+      "matched_food_id": "tkpi-fp028-ayam-goreng-mbok-berek-dada",
+      "notes": "TKPI has multiple fried chicken variants (FP021-FP033). Default uses FP028 (dada) as a conservative reference; actual nutrition varies by cut, batter, and oil."
+    },
+    {
+      "model_class": "Bakso",
+      "mapping_status": "approximate",
+      "matched_food_id": "tkpi-ap086-mie-bakso",
+      "notes": "TKPI entry found is 'Mie bakso' (AP086, noodles+meatballs). No standalone 'Bakso' dish entry found in extracted TKPI rows; treat as approximate and require user confirmation."
+    },
+    {
+      "model_class": "Capcay",
+      "mapping_status": "approximate",
+      "matched_food_id": "tkpi-dp030-cap-cai-sayur",
+      "notes": "TKPI entry is 'Cap cai, sayur' (DP030). Name differs slightly (capcay/cap cai) but represents the same dish category; confirm portion/composition."
+    },
+    {
+      "model_class": "Mie Goreng",
+      "mapping_status": "unmapped",
+      "matched_food_id": null,
+      "notes": "No exact 'Mie goreng' entry found in extracted TKPI 2017 rows. Do not guess nutrition; user must enter manually or pick a verified reference."
+    },
+    {
+      "model_class": "Nasi Goreng",
+      "mapping_status": "unmapped",
+      "matched_food_id": null,
+      "notes": "No 'Nasi goreng' entry found in extracted TKPI 2017 rows (AP007 in this PDF is 'Bihun goreng instan', not nasi goreng). Do not guess nutrition."
+    },
+    {
+      "model_class": "Pempek",
+      "mapping_status": "approximate",
+      "matched_food_id": "tkpi-gp077-pempek-adaan",
+      "notes": "TKPI has multiple pempek variants (GP077-GP083). Default uses GP077 (pempek adaan); sauce/filling type changes nutrition."
+    },
+    {
+      "model_class": "Rendang Sapi",
+      "mapping_status": "exact",
+      "matched_food_id": "tkpi-fp062-rendang-sapi",
+      "notes": "Direct TKPI match: FP062 Rendang sapi, masakan."
+    },
+    {
+      "model_class": "Sate",
+      "mapping_status": "unmapped",
+      "matched_food_id": null,
+      "notes": "TKPI contains sate variants not matching generic chicken satay (e.g., FP064 sate penyu, FP065 sate pusut, GP090 sate bandeng). No generic 'Sate ayam' row found; do not guess."
+    },
+    {
+      "model_class": "Tahu Goreng",
+      "mapping_status": "exact",
+      "matched_food_id": "tkpi-cp062-tahu-goreng",
+      "notes": "Direct TKPI match: CP062 Tahu goreng."
+    },
+    {
+      "model_class": "Tempe Goreng",
+      "mapping_status": "exact",
+      "matched_food_id": "tkpi-cp076-tempe-kedelai-murni-goreng",
+      "notes": "Direct TKPI match: CP076 Tempe kedelai murni, goreng."
+    },
+    {
+      "model_class": "Terong Balado",
+      "mapping_status": "unmapped",
+      "matched_food_id": null,
+      "notes": "No 'Terong balado' entry found in extracted TKPI 2017 rows. Raw/cooked eggplant entries exist but are not nutritionally equivalent to balado preparation."
+    },
+    {
+      "model_class": "Tumis Kangkung",
+      "mapping_status": "approximate",
+      "matched_food_id": "tkpi-dp013-kangkung-kukus",
+      "notes": "No 'Tumis kangkung' entry found. Closest cooked TKPI entry is DP013 Kangkung, kukus (steamed), which underestimates oil/seasoning; user must confirm/adjust."
+    }
+  ]
+}

@@ -61,7 +61,7 @@ export function MealPhotoEstimatorCard({
           <Button
             variant="outline"
             size="sm"
-            className="flex-1 rounded-xl"
+            className="min-h-[44px] flex-1 rounded-xl"
             onPress={() => onPickPhoto('camera')}>
             <Camera size={14} color={Tone.foreground} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">Kamera</Text>
@@ -69,7 +69,7 @@ export function MealPhotoEstimatorCard({
           <Button
             variant="outline"
             size="sm"
-            className="flex-1 rounded-xl"
+            className="min-h-[44px] flex-1 rounded-xl"
             onPress={() => onPickPhoto('library')}>
             <ImageIcon size={14} color={Tone.foreground} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">Galeri</Text>
@@ -87,7 +87,7 @@ export function MealPhotoEstimatorCard({
         </View>
       ) : null}
 
-      {!aiPreviewGenerated && !isReadOnly ? (
+      {!isReadOnly ? (
         <Button
           size="default"
           disabled={aiLoading}
@@ -100,22 +100,26 @@ export function MealPhotoEstimatorCard({
           )}
           <Text className="text-sm font-semibold text-primary-foreground">
             {aiLoading
-              ? 'Menganalisis dengan Gemini Flash...'
-              : aiError
-                ? 'Coba Lagi Analisis AI'
-                : 'Analisis dengan AI'}
+              ? 'Mendeteksi makanan dengan YOLO...'
+              : aiPreviewGenerated
+                ? 'Deteksi Ulang Makanan'
+                : aiError
+                  ? 'Coba Lagi Deteksi'
+                  : 'Deteksi Makanan'}
           </Text>
         </Button>
-      ) : aiPreviewGenerated ? (
+      ) : null}
+
+      {aiPreviewGenerated ? (
         <View className="mt-3 rounded-xl border border-primary/35 bg-primary-soft/75 p-3">
           <View className="flex-row items-center gap-2">
             <ScanLine size={15} color={Tone.primaryLight} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">
-              Estimasi AI: mohon periksa dan sesuaikan
+              Hasil deteksi YOLO: mohon periksa dan sesuaikan
             </Text>
           </View>
           <Text className="mt-1 text-2xs text-muted-foreground">
-            Rentang {aiMeta?.rangeLabel ?? 'estimasi'} · Keyakinan:{' '}
+            {aiMeta?.rangeLabel ?? 'Hasil deteksi'} · Keyakinan:{' '}
             {aiMeta?.confidence ?? 'Sedang'}
           </Text>
           <View className="mt-2 flex-row items-center gap-1.5">

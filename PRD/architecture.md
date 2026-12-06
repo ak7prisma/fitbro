@@ -4,19 +4,17 @@ Dokumen ini mendefinisikan arsitektur teknis **GYM EVAL** (v1 Android, Single-Us
 
 ## 1. Gambaran Besar Arsitektur
 
-GYM EVAL menggunakan arsitektur **Cloud-Primary with Local SQLite Replica (Offline-First)** yang memisahkan penyimpanan data terstruktur, penyimpanan file gambar, logika analitik deterministik, sistem desain UI modern, dan orkestrasi AI backend berbasis **Supabase** dan **Google Gemini**.
+GYM EVAL menggunakan arsitektur **Cloud-Primary with Local SQLite Replica (Offline-First)** yang memisahkan penyimpanan data terstruktur, penyimpanan file gambar, logika analitik deterministik, sistem desain UI modern, orkestrasi AI non-food berbasis **Supabase + Google Gemini**, dan **food recognition server-side** berbasis **Python FastAPI + YOLOv8 (pretrained)**.
 
 ```text
 +---------------------------------------------------------------------------------+
 |                        Android App (React Native + Expo)                        |
-|  [Expo Router UI]                                                               |
-|  [shadcn/ui (NativeWind v4 + React Native Reusables)]                           |
-|  [lucide-react-native (UI Icons) + react-icons (Social Media)]                  |
-|  [Zustand (Global State)] <-> [React Hook Form + Zod] <-> [Feature Hooks]       |
+|  [Expo Router UI + shadcn/ui (NativeWind v4)]                                   |
+|  [Zustand] <-> [React Hook Form + Zod] <-> [Feature Hooks]                      |
 |         |                                                       |               |
 |         v                                                       v               |
 |  [Deterministic Rule Engine]                           [Repositories]           |
-|  (Analytics, PR, Overload)                                  |                   |
+|  (Analytics, PR, Nutrition Calc)                            |                   |
 |                                                             v                   |
 |  [Media Queue + FileSystem]                       [PowerSync SQLite DB]         |
 +-------------+-----------------------------------------------+-------------------+
@@ -25,20 +23,21 @@ GYM EVAL menggunakan arsitektur **Cloud-Primary with Local SQLite Replica (Offli
 +---------------------------+                   +-----------------------------+
 |  Supabase Storage         |                   |  PowerSync Sync Service     |
 |  (Bucket: food-photos)    |                   +--------------+--------------+
-+---------------------------+                                  | (Replication +
-                                                               |  Upload API)
-+-----------------------------------+                          v
-|  Supabase Edge Functions (Deno)   |           +-----------------------------+
-|  (AI Proxy, Google Gen AI SDK,    |<--------->|  Supabase PostgreSQL        |
-|   Zod Validation, Rate Limit)     |           |  (Primary Cloud DB + RLS)   |
-+-----------------+-----------------+           +-----------------------------+
-                  | (Google Gen AI API Key)
-                  v
-+-----------------------------------+
-|  Google Gemini AI Engine          |
-|  - Gemini 2.5 Flash (Vision/Eval) |
-|  - Gemini 2.5 Pro (Chat/Deep-Dive)|
-+-----------------------------------+
++-------------+-------------+                                  | (Replication +
+              |                                                |  Upload API)
+              v                                                v
++-----------------------------------+           +-----------------------------+
+|  Supabase Edge Functions (Deno)   |<--------->|  Supabase PostgreSQL        |
+|  (JWT, Rate Limit, Zod, Proxy)    |           |  (Primary Cloud DB + RLS)   |
++----+-------------------------+----+           +-----------------------------+
+     | (food-recognition)      | (non-food AI)
+     v                         v
++---------------------------+  +-----------------------------------+
+| Python FastAPI Service    |  | Google Gemini (non-food only)     |
+| (ml/food_recognition/)    |  | - 2.5 Flash (Eval/Recommend)      |
+| YOLOv8n Indonesian Food   |  | - 2.5 Pro (Biweekly/Chat)         |
+| pretrained (server-side)  |  +-----------------------------------+
++---------------------------+
 ```
 
 ### Keputusan Arsitektur Kunci & Best Practices
@@ -58,10 +57,11 @@ GYM EVAL menggunakan arsitektur **Cloud-Primary with Local SQLite Replica (Offli
    - **Form**: **`react-hook-form`** dipadukan dengan **`zod`** (`@hookform/resolvers/zod`) sebagai single source of truth untuk validasi form input, DTO, dan JSON output.
    - **Global State**: **`zustand`** (dengan middleware persist & immer) untuk mengelola UI state, filter tanggal, modal active, dan status sinkronisasi.
    - **Routing**: **`Expo Router`** (file-based routing v4/v5) di direktori `src/app/`.
-5. **AI Engine Berbasis Google Gemini**:
-   - **Gemini 2.5 Flash**: Digunakan untuk estimasi nutrisi dari foto makanan (*Vision LLM*) dan evaluasi harian/mingguan cepat dengan latensi rendah dan *Structured JSON Output*.
-   - **Gemini 2.5 Pro**: Digunakan untuk analisis dua mingguan (14 hari komparasi) yang membutuhkan penalaran konteks panjang (*long-context reasoning*) dan sesi interaktif **AI Chat**.
-   - Pemanggilan dijalankan via SDK resmi `@google/genai` di Supabase Edge Functions tanpa mengekspos API key ke client.
+5. **AI Engine Terpisah (Food Vision vs Non-Food)**:
+   - **Food Recognition v1**: Memakai pretrained **YOLOv8n Indonesian Food Detection v1** di microservice Python `ml/food_recognition/` (FastAPI + Ultralytics). Model hanya mendeteksi label/kelas, confidence, dan bounding box. Nutrisi dihitung deterministik dari TKPI 2017 + berat yang dikonfirmasi user. Gemini Vision **dilarang** dipakai untuk food recognition v1.
+   - **Gemini 2.5 Flash**: Digunakan untuk evaluasi harian/mingguan cepat dan rekomendasi non-food (bukan estimasi foto makanan).
+   - **Gemini 2.5 Pro**: Digunakan untuk analisis dua mingguan (14 hari komparasi) dan sesi interaktif **AI Chat**.
+   - Pemanggilan Gemini dijalankan via SDK resmi `@google/genai` di Supabase Edge Functions tanpa mengekspos API key ke client. Food recognition lewat Edge Function `ai-food-estimate` yang mem-proxy ke FastAPI dengan HTTPS + secret internal; secret tidak pernah disimpan di app Expo.
 6. **PowerSync + SQLite sebagai Lapisan Offline**:
    - Aplikasi selalu membaca dan menulis ke SQLite lokal sehingga navigasi dan logging instan bahkan saat mode pesawat. PowerSync mengelola replikasi dua arah dan antrean *upload* secara otomatis saat koneksi kembali.
 7. **Pemisahan Media Biner dari PowerSync**:
@@ -101,20 +101,20 @@ Sesuai kebutuhan v1, pengguna tidak melihat halaman login, tetapi data di cloud 
 
 ---
 
-## 4. Batas Tegas: Deterministic Rule Engine vs. AI Assistant
+## 4. Batas Tegas: Deterministic Engine vs. ML Vision vs. AI Assistant
 
-Prinsip inti GYM EVAL: **sistem menghitung, AI menafsirkan dan menyarankan.**
+Prinsip inti GYM EVAL: **sistem menghitung, model mendeteksi, AI menafsirkan dan menyarankan.**
 
-| Tanggung Jawab | Deterministic Engine (Client TS / SQL) | Google Gemini AI (via Supabase Edge Functions) |
-| :--- | :--- | :--- |
-| Total kalori, protein, karbo, lemak harian | Ya (SUM dari `meal_items`) | Tidak (hanya membaca hasil agregasi) |
-| Total set, repetisi, volume per kelompok otot | Ya (agregasi `workout_sets`) | Tidak |
-| Deteksi Personal Record (PR) & riwayat sesi lalu | Ya (query SQL lokal) | Tidak |
-| Durasi tidur rata-rata, hidrasi, konsistensi postur | Ya (agregasi SQL lokal) | Tidak |
-| Rekomendasi dasar Progressive Overload | Ya (heuristik rule engine di Sprint 5) | Ya (memberi konteks kualitatif & alternatif gerakan di Sprint 6) |
-| Estimasi makanan dari foto | Tidak | Ya (Gemini 2.5 Flash Vision → JSON estimasi/rentang) |
-| Evaluasi Harian, Mingguan (7 hari), Dua Mingguan (14 hari) | Menyediakan snapshot angka teragregasi | Ya (Gemini 2.5 Flash / Pro → temuan, korelasi pola, maks 3 fokus) |
-| AI Chat kontekstual | Menyediakan ringkasan konteks 1d / 7d / 14d | Ya (Gemini 2.5 Pro → menjawab pertanyaan & usulan jadwal) |
+| Tanggung Jawab | Deterministic Engine (Client TS / SQL) | YOLO Food Service (FastAPI, server-side) | Google Gemini (Edge Functions, non-food) |
+| :--- | :--- | :--- | :--- |
+| Total kalori, protein, karbo, lemak harian | Ya (SUM dari `meal_items` terkonfirmasi) | Tidak | Tidak |
+| Hitung nutrisi dari berat makanan | Ya (`gram/100 * nutrient_per_100g` dari TKPI) | Tidak | Tidak |
+| Total set, repetisi, volume, PR, tidur, hidrasi | Ya (agregasi SQL lokal) | Tidak | Tidak |
+| Rekomendasi dasar Progressive Overload | Ya (rule engine Sprint 5) | Tidak | Ya (konteks kualitatif opsional) |
+| Deteksi makanan dari foto | Tidak | Ya (class_name, confidence, bbox) | Tidak (Gemini Vision dilarang v1) |
+| Mapping label makanan ke nutrisi | Ya (TKPI JSON + status exact/approximate/unmapped) | Tidak | Tidak |
+| Evaluasi Harian/Mingguan/Dua Mingguan | Menyediakan snapshot teragregasi | Tidak | Ya (Gemini Flash/Pro, maks 3 fokus) |
+| AI Chat kontekstual | Menyediakan konteks teragregasi | Tidak | Ya (Gemini Pro) |
 
 ### Aturan Progressive Overload Engine (Deterministik)
 
@@ -128,22 +128,36 @@ Berjalan lokal tanpa internet dan menjadi dasar saran pada Sprint 5 serta input 
 
 ---
 
-## 5. Arsitektur Backend AI Proxy (Supabase Edge Functions + Google Gemini)
+## 5. Arsitektur Backend (Supabase Edge Functions + Python Food Service)
 
-Semua endpoint berada di `supabase/functions/` dan memanggil Google Gemini API via `@google/genai`:
+### A. Food Recognition (YOLO v1)
 
-| Endpoint | Model Google Gemini | Input Utama | Output Terstruktur (Zod) |
+| Komponen | Tanggung Jawab |
+| :--- | :--- |
+| Endpoint publik | `POST /functions/v1/ai-food-estimate` (Supabase Edge Function) |
+| Service internal | `POST /v1/infer` (FastAPI `ml/food_recognition/`, HTTPS + `X-Internal-Secret`) |
+| Model | Pretrained `wuriyanto/yolo8-indonesian-food-detection-v1` (`model.pt`, YOLOv8n, 12 kelas) |
+| Input Edge Function | JWT + `{ image_base64, mime_type, user_hint? }` (gambar terkompresi) |
+| Output FastAPI | `{ success, detections:[{class_name, confidence, bbox:[x1,y1,x2,y2]}], model, inference_ms }` |
+| Output Edge Function (Zod) | `{ success, detections:[{detection_id,class_name,confidence,bbox,tkpi_mapping,portion_note}], limitations_note, model }` |
+| Nutrisi | Dihitung client-side/deterministik dari TKPI JSON setelah user konfirmasi berat gram |
+
+Catatan: `tkpi_mapping` berisi status `exact|approximate|unmapped` + metadata TKPI 2017. Jangan mengarang nilai nutrisi. Jangan klaim berat akurat dari bbox.
+
+### B. Non-Food AI (Google Gemini)
+
+| Endpoint | Model | Input Utama | Output Terstruktur (Zod) |
 | :--- | :--- | :--- | :--- |
-| `ai-food-estimate` | **Gemini 2.5 Flash** | `image_base64` (terkompresi) atau `storage_path`, optional `user_hint` | `items[]` (nama, porsi, rentang kalori/protein/karbo/lemak), `confidence`, `limitations_note` |
 | `ai-evaluate` | **Gemini 2.5 Flash** (daily/weekly) / **Gemini 2.5 Pro** (biweekly) | `eval_type`, `period_start`, `period_end`, `aggregated_metrics_json` | `summary`, `highlights[]`, `concerns[]`, `data_evidence[]`, `next_priorities[]` (maks 3), `data_gaps[]` |
 | `ai-workout-recommend` | **Gemini 2.5 Flash** | `exercise_history_json`, `available_equipment[]`, `recovery_summary`, `goal_context` | `recommendation_type`, `rationale`, `suggested_exercises[]`, `suggested_schedule_patch` |
-| `ai-chat` | **Gemini 2.5 Pro** | `session_id`, `message`, `context_window` (`daily` \| `7d` \| `14d`), `context_summary_json` | `reply_markdown`, `cited_metrics[]`, `suggested_action` (opsional, butuh konfirmasi user) |
+| `ai-chat` | **Gemini 2.5 Pro** | `session_id`, `message`, `context_window`, `context_summary_json` | `reply_markdown`, `cited_metrics[]`, `suggested_action` (opsional, butuh konfirmasi user) |
 
-### Keamanan, Biaya, & Reliabilitas AI
-- **Environment Variable**: `GEMINI_API_KEY` dan konfigurasi model disimpan aman di Supabase Secrets.
-- **Validasi JWT & Rate Limit**: Setiap Edge Function memverifikasi JWT pengguna dan membatasi kuota harian per `user_id` (mis. maks 20 food photo estimate dan 50 chat/evaluasi per hari).
-- **Structured Output**: Memanfaatkan fitur `responseSchema` dari Google Gemini SDK untuk menjamin format JSON 100% valid sebelum divalidasi ulang dengan Zod.
-- **Timeout & Retry UX**: Client memasang timeout wajar (25 detik), menampilkan shadcn loading state / skeleton, pesan error jelas, dan tombol "Coba Lagi".
+### C. Keamanan, Biaya, & Reliabilitas
+- **Secrets**: `GEMINI_API_KEY`, `FASTAPI_FOOD_URL`, `FASTAPI_FOOD_SECRET` disimpan di Supabase Secrets/server env; tidak ada secret di bundle Expo.
+- **JWT & Rate Limit**: Semua Edge Function memverifikasi JWT Supabase dan membatasi kuota per `user_id` (mis. food estimate 20/hari, chat/eval 50/hari).
+- **Validasi**: Zod di Edge Function dan client; FastAPI memvalidasi tipe/ukuran gambar.
+- **Timeout & Retry UX**: timeout 25 detik, loading/skeleton, error jelas, tombol "Coba Lagi"; offline → `pending_online`.
+- **Model lifecycle**: bobot YOLO diunduh via script dari Hugging Face repo resmi, diverifikasi load+class names; dimuat sekali saat startup FastAPI.
 
 ---
 
@@ -175,7 +189,7 @@ Xiaomi Smart Band -> Mi Fitness -> Android Health Connect -> fitbro -> Supabase 
 3. File disimpan permanen di direktori dokumen aplikasi via `Expo FileSystem` (`documentDirectory/food_photos/<uuid>.jpg`).
 4. Metadata dicatat di tabel `food_photos` dengan `upload_status = 'pending'`.
 5. Saat online, `MediaUploadQueue` mengunggah file ke bucket privat `food-photos/<user_id>/<uuid>.jpg` di Supabase Storage dan memperbarui `upload_status = 'uploaded'`.
-6. Pengiriman ke `ai-food-estimate` hanya terjadi jika user menekan tombol analisis secara eksplisit.
+6. Pengiriman ke `ai-food-estimate` hanya terjadi jika user menekan tombol analisis secara eksplisit. Edge Function meneruskan gambar ke FastAPI YOLO service, menerima `detections[]`, lalu client melakukan review/koreksi dan perhitungan nutrisi TKPI sebelum simpan.
 
 ---
 

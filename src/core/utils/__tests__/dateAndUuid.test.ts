@@ -9,7 +9,7 @@ import {
   isFutureLocalDate,
   isWithinEditWindow,
 } from '../date';
-import { formatWeight, parseNullableDecimal } from '../format';
+import { formatNutrition, formatWeight, parseNullableDecimal } from '../format';
 import { generateUuid } from '../uuid';
 
 describe('UUIDv4 helper', () => {
@@ -83,5 +83,14 @@ describe('Format and numeric parser helpers', () => {
     expect(parseNullableDecimal('72,5')).toBe(72.5);
     expect(Number.isNaN(parseNullableDecimal('-5'))).toBe(true);
     expect(Number.isNaN(parseNullableDecimal('abc'))).toBe(true);
+  });
+
+  it('formats nutrition without inventing values for null or non-finite input', () => {
+    expect(formatNutrition(null)).toBe('');
+    expect(formatNutrition(undefined)).toBe('');
+    expect(formatNutrition(Number.NaN)).toBe('');
+    expect(formatNutrition(0)).toBe('0');
+    expect(formatNutrition(39.66)).toBe('39,66');
+    expect(formatNutrition(39.666)).toBe('39,67');
   });
 });
