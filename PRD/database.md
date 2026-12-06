@@ -19,8 +19,8 @@ Dokumen ini mendefinisikan skema database utama pada **Supabase PostgreSQL**, pe
 | `daily_logs` | 1 per `(user_id, local_date)` | Header log harian & status/timestamp pembaruan tiap modul (draft/completed) |
 | `body_metrics` | 1:1 dengan `daily_logs` | Berat badan, lingkar perut, energi, kondisi tubuh, catatan |
 | `meals` | N:1 dengan `daily_logs` | Grup waktu makan (sarapan, makan siang, makan malam, snack, minuman) |
-| `meal_items` | N:1 dengan `meals` | Item makanan/minuman, porsi, kalori & makro (estimasi AI vs koreksi user) |
-| `food_photos` | N:1 dengan `meals` | Metadata foto makanan, path lokal, path Supabase Storage, status upload & AI |
+| `meal_items` | N:1 dengan `meals` | Item makanan/minuman, porsi, kalori & makro (hasil deteksi YOLO vs koreksi user; nutrisi final dari TKPI+berat gram) |
+| `food_photos` | N:1 dengan `meals` | Metadata foto makanan, path lokal, path Supabase Storage, status upload & status analisis food-recognition |
 | `hydration_logs` | N:1 dengan `daily_logs` | Catatan asupan air & minuman harian (ml) |
 | `gym_locations` | N:1 dengan `user_id` | Daftar lokasi gym & daftar alat yang tersedia |
 | `exercises` | N:1 dengan `user_id` (atau sistem) | Pustaka gerakan gym (16 kelompok otot standar + custom user) |
@@ -144,7 +144,7 @@ CREATE TABLE food_photos (
   storage_path TEXT,
   upload_status TEXT NOT NULL DEFAULT 'pending' CHECK (upload_status IN ('pending', 'uploading', 'uploaded', 'failed')),
   ai_status TEXT NOT NULL DEFAULT 'not_requested' CHECK (ai_status IN ('not_requested', 'pending_online', 'processing', 'completed', 'failed')),
-  ai_raw_response_json TEXT,
+  ai_raw_response_json TEXT, -- menyimpan respons YOLO+mapping (detections/bbox/confidence/model) tervalidasi
   ai_limitations_note TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
