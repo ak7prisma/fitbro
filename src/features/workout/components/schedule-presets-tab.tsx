@@ -1,4 +1,4 @@
-import { Check, Plus, Trash2 } from 'lucide-react-native';
+import { Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import type {
   ExerciseRecord,
   ScheduleExerciseTarget,
@@ -35,6 +35,7 @@ type SchedulePresetsTabProps = {
     }
   ) => void;
   onDeletePreset: (presetId: string) => void;
+  onSaved?: () => void;
 };
 
 export function SchedulePresetsTab({
@@ -43,6 +44,7 @@ export function SchedulePresetsTab({
   onCreatePreset,
   onUpdatePreset,
   onDeletePreset,
+  onSaved,
 }: SchedulePresetsTabProps) {
   const firstPreset = presets[0];
   const [editingPresetId, setEditingPresetId] = useState<string | null>(firstPreset?.id ?? null);
@@ -50,8 +52,6 @@ export function SchedulePresetsTab({
   const [exercisesDraft, setExercisesDraft] = useState<ScheduleExerciseTarget[]>(() =>
     firstPreset ? cloneExerciseTargets(firstPreset.exercises) : []
   );
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'save' | 'delete' | null>(null);
 
   const selectedPreset = presets.find((p) => p.id === editingPresetId) ?? null;
@@ -60,16 +60,12 @@ export function SchedulePresetsTab({
     setEditingPresetId(preset.id);
     setNameDraft(preset.name);
     setExercisesDraft(cloneExerciseTargets(preset.exercises));
-    setFeedback(null);
-    setSavedNotice(null);
   };
 
   const startNewPreset = () => {
     setEditingPresetId(null);
     setNameDraft('');
     setExercisesDraft([]);
-    setFeedback(null);
-    setSavedNotice(null);
   };
 
   const executeSaveUpdate = () => {
@@ -88,15 +84,15 @@ export function SchedulePresetsTab({
       muscleGroups,
       exercises: exercisesDraft,
     });
-    setSavedNotice(`Preset "${trimmed}" diperbarui.`);
-    setFeedback(null);
     setConfirmAction(null);
+    toast.success(`Preset "${trimmed}" diperbarui.`);
+    onSaved?.();
   };
 
   const handleSave = () => {
     const trimmed = nameDraft.trim();
     if (!trimmed) {
-      setFeedback('Nama preset wajib diisi.');
+      toast.error('Nama preset wajib diisi.');
       return;
     }
 
@@ -113,13 +109,14 @@ export function SchedulePresetsTab({
       exercises: exercisesDraft,
     });
     setEditingPresetId(createdId);
-    setSavedNotice(`Preset baru "${trimmed}" disimpan.`);
-    setFeedback(null);
+    toast.success(`Preset baru "${trimmed}" disimpan.`);
+    onSaved?.();
   };
 
   const executeDelete = () => {
     if (!selectedPreset || !selectedPreset.isCustom) return;
     const deletedId = selectedPreset.id;
+    const deletedName = selectedPreset.name;
     onDeletePreset(deletedId);
     const fallback = presets.find((p) => p.id !== deletedId) ?? null;
     if (fallback) {
@@ -128,6 +125,7 @@ export function SchedulePresetsTab({
       startNewPreset();
     }
     setConfirmAction(null);
+    toast.info(`Preset "${deletedName}" dihapus.`);
   };
 
   const handleDelete = () => {
@@ -217,10 +215,7 @@ export function SchedulePresetsTab({
         </Text>
         <Input
           value={nameDraft}
-          onChangeText={(text) => {
-            setNameDraft(text);
-            setSavedNotice(null);
-          }}
+          onChangeText={setNameDraft}
           placeholder="Mis. Upper Strength / Push Day"
           accessibilityLabel="Nama preset paket"
           className="mt-1.5"
@@ -229,17 +224,9 @@ export function SchedulePresetsTab({
         <SchedulePackageEditor
           exercises={exercisesDraft}
           allExercises={allExercises}
-          onChange={(next) => {
-            setExercisesDraft(next);
-            setSavedNotice(null);
-          }}
+          onChange={setExercisesDraft}
         />
       </Card>
-
-      {feedback ? <Text className="mt-2 text-xs text-red-400">{feedback}</Text> : null}
-      {savedNotice ? (
-        <StatusBanner variant="success" icon={Check} message={savedNotice} className="mt-2.5" />
-      ) : null}
 
         <View className="pb-2 pt-4">
           <Button

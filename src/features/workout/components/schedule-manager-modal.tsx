@@ -1,4 +1,4 @@
-import { Check, Moon } from 'lucide-react-native';
+import { Moon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import type {
   ExerciseRecord,
   ScheduleExerciseTarget,
@@ -85,14 +85,10 @@ export function ScheduleManagerModal({
     }
     return presets[0] ? cloneExerciseTargets(presets[0].exercises) : [];
   });
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
 
   const loadWeekdayIntoEditor = (weekday: WeekdayKey) => {
     setSelectedWeekday(weekday);
-    setFeedback(null);
-    setSavedNotice(null);
     const slot = weeklyTemplate[weekday];
     if (!slot) {
       const firstPreset = presets[0];
@@ -131,14 +127,14 @@ export function ScheduleManagerModal({
       muscleGroups: resolvedMuscles,
       exercises: isRestMode ? [] : packageExercises,
     });
-    setFeedback(null);
     setConfirmOverwrite(false);
-    setSavedNotice(`Jadwal hari ${getWeekdayLabel(selectedWeekday)} disimpan (berulang mingguan).`);
+    toast.success(`Jadwal hari ${getWeekdayLabel(selectedWeekday)} disimpan (berulang mingguan).`);
+    onClose();
   };
 
   const handleSaveSchedule = () => {
     if (!isRestMode && !splitName.trim()) {
-      setFeedback('Nama jadwal latihan wajib diisi.');
+      toast.error('Nama jadwal latihan wajib diisi.');
       return;
     }
 
@@ -165,8 +161,6 @@ export function ScheduleManagerModal({
         ]}
         value={tab}
         onChange={(value) => {
-          setSavedNotice(null);
-          setFeedback(null);
           setTab(value as ScheduleTab);
         }}
         className="mt-3"
@@ -232,7 +226,6 @@ export function ScheduleManagerModal({
               accessibilityLabel={`Toggle Workout atau Rest untuk hari ${getWeekdayLabel(selectedWeekday)}`}
               value={!isRestMode}
               onValueChange={(workoutEnabled) => {
-                setSavedNotice(null);
                 setIsRestMode(!workoutEnabled);
                 if (workoutEnabled && (!splitName || splitName === 'Rest')) {
                   const first = presets[0];
@@ -282,7 +275,6 @@ export function ScheduleManagerModal({
                       accessibilityRole="button"
                       accessibilityLabel={`Terapkan preset ${preset.name}`}
                       onPress={() => {
-                        setSavedNotice(null);
                         setSplitName(preset.name);
                         setMuscleGroups(preset.muscleGroups);
                         setPackageExercises(cloneExerciseTargets(preset.exercises));
@@ -311,10 +303,7 @@ export function ScheduleManagerModal({
               </Text>
               <Input
                 value={splitName}
-                onChangeText={(text) => {
-                  setSplitName(text);
-                  setSavedNotice(null);
-                }}
+                onChangeText={setSplitName}
                 placeholder="Contoh: Push / Upper A / Full Body"
                 accessibilityLabel="Nama jadwal atau split latihan"
                 className="mt-2"
@@ -323,18 +312,10 @@ export function ScheduleManagerModal({
               <SchedulePackageEditor
                 exercises={packageExercises}
                 allExercises={allExercises}
-                onChange={(next) => {
-                  setPackageExercises(next);
-                  setSavedNotice(null);
-                }}
+                onChange={setPackageExercises}
               />
             </>
           )}
-
-          {feedback ? <Text className="mt-2 text-xs text-red-400">{feedback}</Text> : null}
-          {savedNotice ? (
-            <StatusBanner variant="success" icon={Check} message={savedNotice} className="mt-3" />
-          ) : null}
 
           <View className="pb-2 pt-4">
             <Button
@@ -352,6 +333,7 @@ export function ScheduleManagerModal({
           onCreatePreset={onCreatePreset}
           onUpdatePreset={onUpdatePreset}
           onDeletePreset={onDeletePreset}
+          onSaved={onClose}
         />
       )}
 
