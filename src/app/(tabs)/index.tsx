@@ -7,12 +7,12 @@ import {
   RefreshCw,
   WifiOff,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BentoGrid } from '@/components/ui/bento';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { evaluateUserBioMetrics } from '@/core/engine/aggregators';
 import type { SyncStatusType } from '@/core/store/seedData';
 import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
@@ -153,6 +153,16 @@ export default function TodayScreen() {
     () => buildAveragesSummary({ mealItems, recoveryLogs, targets }),
     [mealItems, recoveryLogs, targets]
   );
+
+  useEffect(() => {
+    if (!syncError) return;
+    toast.error(syncError, {
+      action: {
+        label: 'Coba lagi',
+        onPress: () => void bootstrapCloudSync(),
+      },
+    });
+  }, [bootstrapCloudSync, syncError]);
   const latestPr = useMemo(() => buildLatestPr(workoutSets), [workoutSets]);
   const overloadPreview = useMemo(
     () =>
@@ -210,16 +220,6 @@ export default function TodayScreen() {
             <SyncStatusPill status={syncStatus} onPress={() => void bootstrapCloudSync()} />
           </View>
         </View>
-
-        {syncError ? (
-          <StatusBanner
-            variant="error"
-            message={syncError}
-            actionLabel="Coba lagi"
-            onAction={() => void bootstrapCloudSync()}
-            className="mt-2.5"
-          />
-        ) : null}
 
         {isReadOnly ? (
           <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-border bg-secondary/50 px-3.5 py-2.5">

@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { GoogleBadgeIcon } from '@/components/ui/social-icon';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { signInWithEmail, signInWithGoogle, signUpWithEmail } from '@/core/auth/authService';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { InfoModal } from '@/features/settings/components/backup-info-modals';
@@ -43,8 +43,6 @@ export function AuthScreenContent() {
   const [mode, setMode] = useState<AuthMode>('login');
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [infoBanner, setInfoBanner] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [legalTopic, setLegalTopic] = useState<InfoModalTopic | null>(null);
 
@@ -68,15 +66,10 @@ export function AuthScreenContent() {
 
   const toggleMode = () => {
     setMode((prev) => (prev === 'login' ? 'register' : 'login'));
-    setErrorBanner(null);
-    setInfoBanner(null);
     clearErrors();
   };
 
   const onSubmit = handleSubmit(async (values) => {
-    setErrorBanner(null);
-    setInfoBanner(null);
-
     if (mode === 'register' && values.fullName.trim().length < 2) {
       setError('fullName', { message: 'Nama lengkap minimal 2 karakter.' });
       return;
@@ -87,7 +80,7 @@ export function AuthScreenContent() {
       const res = await signInWithEmail(values.email, values.password);
       setSubmitting(false);
       if (!res.ok) {
-        setErrorBanner(res.error);
+        toast.error(res.error);
         return;
       }
       await completeAuthSignIn();
@@ -101,12 +94,12 @@ export function AuthScreenContent() {
     });
     setSubmitting(false);
     if (!res.ok) {
-      setErrorBanner(res.error);
+      toast.error(res.error);
       return;
     }
 
     if (res.needsEmailVerification) {
-      setInfoBanner(
+      toast.info(
         'Pendaftaran berhasil! Cek kotak masuk atau folder spam email Anda untuk verifikasi sebelum masuk.'
       );
       setMode('login');
@@ -117,14 +110,12 @@ export function AuthScreenContent() {
   });
 
   const handleGoogleLogin = async () => {
-    setErrorBanner(null);
-    setInfoBanner(null);
     setGoogleLoading(true);
     const res = await signInWithGoogle();
     if (!res.ok) {
       setGoogleLoading(false);
       if (!res.cancelled) {
-        setErrorBanner(res.error);
+        toast.error(res.error);
       }
       return;
     }
@@ -240,9 +231,6 @@ export function AuthScreenContent() {
                 </Pressable>
               </View>
             ) : null}
-
-            {errorBanner ? <StatusBanner variant="error" message={errorBanner} /> : null}
-            {infoBanner ? <StatusBanner variant="info" message={infoBanner} /> : null}
 
             <Button
               size="lg"

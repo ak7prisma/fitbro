@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { Toaster } from '@/components/ui/sonner';
 import { isRealUserSession } from '@/core/auth/authService';
 import { getSupabaseClient } from '@/core/auth/supabaseClient';
 import { initializePowerSync } from '@/core/db/powersync';
@@ -109,6 +110,7 @@ export default function RootLayout() {
           options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
         />
       </Stack>
+      <Toaster />
     </ThemeProvider>
   );
 }

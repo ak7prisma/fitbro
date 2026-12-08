@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
 
+import { Toaster } from './sonner';
+
 type BottomSheetModalProps = {
   visible: boolean;
   onClose: () => void;
@@ -108,6 +110,7 @@ export function BottomSheetModal({
       ) : (
         sheetBody
       )}
+      <Toaster />
     </Modal>
   );
 }

@@ -5,7 +5,7 @@ import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 
 import type { SettingsProfile } from '../settings.types';
 
@@ -25,16 +25,14 @@ function AccountInfoContent({
 }) {
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [email, setEmail] = useState(profile.email);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingNext, setPendingNext] = useState<AccountInfoValues | null>(null);
 
   const handleSave = () => {
     if (!displayName.trim()) {
-      setErrorMsg('Nama pengguna tidak boleh kosong.');
+      toast.error('Nama pengguna tidak boleh kosong.');
       return;
     }
 
-    setErrorMsg(null);
     setPendingNext({
       displayName: displayName.trim(),
       email: email.trim() || 'nama@email.com',
@@ -76,8 +74,6 @@ function AccountInfoContent({
               />
             </View>
           </View>
-
-          {errorMsg ? <StatusBanner variant="error" message={errorMsg} /> : null}
         </View>
       </ScrollView>
 

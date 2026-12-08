@@ -1,5 +1,5 @@
 import { Bot, ChevronLeft, Send, X } from 'lucide-react-native';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { cn } from '@/lib/utils';
 import { Tone } from '@/theme/tokens';
@@ -66,6 +66,12 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
   const respondToChatProposal = useFitBroStore((s) => s.respondToChatProposal);
 
   const canSend = draft.trim().length > 0 && !aiLoading;
+
+  useEffect(() => {
+    if (!aiError) return;
+    toast.error(aiError);
+    clearAiError();
+  }, [aiError, clearAiError]);
 
   const submitMessage = (rawText: string) => {
     const text = rawText.trim();
@@ -147,16 +153,6 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
               <SkeletonText lines={3} lineHeight={10} gap={7} />
             </View>
           </View>
-        ) : null}
-
-        {aiError ? (
-          <StatusBanner
-            variant="error"
-            message={aiError}
-            actionLabel="Tutup"
-            onAction={clearAiError}
-            className="mt-3"
-          />
         ) : null}
       </ScrollView>
 

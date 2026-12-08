@@ -8,7 +8,7 @@ import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import type { UserTargetsValues } from '@/core/schemas/domain';
 
 export { ProfileModal } from './profile-modal';
@@ -49,7 +49,6 @@ function TargetsModalContent({
   targets: UserTargetsValues;
   onSave: (next: UserTargetsValues) => void;
 }) {
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingTargets, setPendingTargets] = useState<UserTargetsValues | null>(null);
   const { control, handleSubmit } = useForm<TargetsFormValues>({
     resolver: zodResolver(TargetsFormSchema),
@@ -79,10 +78,9 @@ function TargetsModalContent({
       parsed.targetWaterMl < 500 ||
       parsed.targetSleepMin < 180
     ) {
-      setErrorMsg('Pastikan semua target berupa angka realistis (mis. kalori >= 800).');
+      toast.error('Pastikan semua target berupa angka realistis (mis. kalori >= 800).');
       return;
     }
-    setErrorMsg(null);
     setPendingTargets(parsed);
   });
 
@@ -112,7 +110,6 @@ function TargetsModalContent({
             </View>
           ))}
         </View>
-        {errorMsg ? <StatusBanner variant="error" message={errorMsg} className="mb-3" /> : null}
       </ScrollView>
 
       <Button

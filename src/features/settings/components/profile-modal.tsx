@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { evaluateUserBioMetrics } from '@/core/engine/aggregators';
 import { formatDecimal, formatThousands, parseNullableDecimal } from '@/core/utils/format';
 
@@ -30,7 +30,6 @@ function ProfileEditContent({
   const [ageText, setAgeText] = useState(
     profile.ageYears !== null ? String(profile.ageYears) : ''
   );
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingNext, setPendingNext] = useState<SettingsProfile | null>(null);
 
   const parsedWeight = parseNullableDecimal(weightText);
@@ -48,22 +47,21 @@ function ProfileEditContent({
       Number.isNaN(parsedWeight) ||
       (parsedWeight !== null && (parsedWeight < 20 || parsedWeight > 350))
     ) {
-      setErrorMsg('Berat badan harus kosong atau antara 20-350 kg.');
+      toast.error('Berat badan harus kosong atau antara 20-350 kg.');
       return;
     }
     if (
       Number.isNaN(parsedHeight) ||
       (parsedHeight !== null && (parsedHeight < 100 || parsedHeight > 250))
     ) {
-      setErrorMsg('Tinggi badan harus kosong atau antara 100-250 cm.');
+      toast.error('Tinggi badan harus kosong atau antara 100-250 cm.');
       return;
     }
     if (Number.isNaN(parsedAge) || (parsedAge !== null && (parsedAge < 10 || parsedAge > 120))) {
-      setErrorMsg('Umur harus kosong atau antara 10-120 tahun.');
+      toast.error('Umur harus kosong atau antara 10-120 tahun.');
       return;
     }
 
-    setErrorMsg(null);
     setPendingNext({
       displayName: profile.displayName,
       email: profile.email,
@@ -172,8 +170,6 @@ function ProfileEditContent({
               ) : null}
             </View>
           </View>
-
-          {errorMsg ? <StatusBanner variant="error" message={errorMsg} /> : null}
         </View>
       </ScrollView>
 

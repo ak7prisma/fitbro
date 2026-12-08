@@ -1,9 +1,11 @@
 import { Camera, Image as ImageIcon, Info, ScanLine } from 'lucide-react-native';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
+import { toast } from '@/components/ui/sonner';
 import { Tone } from '@/theme/tokens';
 
 export type MealAiEstimateMeta = {
@@ -39,6 +41,27 @@ export function MealPhotoEstimatorCard({
   onPickPhoto,
   onRequestAiPreview,
 }: MealPhotoEstimatorCardProps) {
+  const lastStatusRef = useRef<string | null>(null);
+  const lastErrorRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (photoStatusMsg && photoStatusMsg !== lastStatusRef.current) {
+      lastStatusRef.current = photoStatusMsg;
+      toast.info(photoStatusMsg);
+    } else if (!photoStatusMsg) {
+      lastStatusRef.current = null;
+    }
+  }, [photoStatusMsg]);
+
+  useEffect(() => {
+    if (aiError && aiError !== lastErrorRef.current) {
+      lastErrorRef.current = aiError;
+      toast.error(aiError);
+    } else if (!aiError) {
+      lastErrorRef.current = null;
+    }
+  }, [aiError]);
+
   return (
     <Card className="mb-4 p-4">
       {localPhotoUri ? (
@@ -75,16 +98,6 @@ export function MealPhotoEstimatorCard({
             <ImageIcon size={14} color={Tone.foreground} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">Galeri</Text>
           </Button>
-        </View>
-      ) : null}
-
-      {photoStatusMsg ? (
-        <Text className="mt-2 text-2xs text-muted-foreground">{photoStatusMsg}</Text>
-      ) : null}
-
-      {aiError ? (
-        <View className="mt-3 rounded-xl border border-red-500/35 bg-destructive/20 p-3">
-          <Text className="text-xs text-red-300">{aiError}</Text>
         </View>
       ) : null}
 

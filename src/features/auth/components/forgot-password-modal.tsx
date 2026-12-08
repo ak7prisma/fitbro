@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { sendPasswordResetEmail } from '@/core/auth/authService';
 import { Tone } from '@/theme/tokens';
 
@@ -26,28 +26,25 @@ function ForgotPasswordContent({
 }) {
   const [email, setEmail] = useState(initialEmail);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const handleSubmit = async () => {
     const parsed = ResetEmailSchema.safeParse(email);
     if (!parsed.success) {
-      setErrorMsg(parsed.error.issues[0]?.message ?? 'Email tidak valid.');
+      toast.error(parsed.error.issues[0]?.message ?? 'Email tidak valid.');
       return;
     }
 
-    setErrorMsg(null);
-    setSuccessMsg(null);
     setSubmitting(true);
     const res = await sendPasswordResetEmail(parsed.data);
     setSubmitting(false);
 
     if (!res.ok) {
-      setErrorMsg(res.error);
+      toast.error(res.error);
       return;
     }
 
-    setSuccessMsg(`Link reset password telah dikirim ke ${parsed.data}.`);
+    toast.success(`Link reset password telah dikirim ke ${parsed.data}.`);
+    onClose();
   };
 
   return (
@@ -69,9 +66,6 @@ function ForgotPasswordContent({
           accessibilityLabel="Email reset password"
         />
       </View>
-
-      {errorMsg ? <StatusBanner variant="error" message={errorMsg} /> : null}
-      {successMsg ? <StatusBanner variant="success" message={successMsg} /> : null}
 
       <View className="mt-1 flex-row gap-3">
         <Button

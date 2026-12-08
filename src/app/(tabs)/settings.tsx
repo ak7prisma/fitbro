@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { StatusBanner } from '@/components/ui/status-banner';
+import { toast } from '@/components/ui/sonner';
 import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
 import { ForgotPasswordModal } from '@/features/auth/components/forgot-password-modal';
 import {
@@ -77,7 +77,6 @@ export default function SettingsScreen() {
   const restoreBackupJson = useFitBroStore((s) => s.restoreBackupJson);
   const signOutAccount = useFitBroStore((s) => s.signOutAccount);
 
-  const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isAccountInfoOpen, setIsAccountInfoOpen] = useState(false);
   const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
@@ -101,14 +100,14 @@ export default function SettingsScreen() {
         file.create({ overwrite: true });
         file.write(content);
         await Sharing.shareAsync(file.uri, { mimeType });
-        setStatusBanner(`Berhasil mengekspor ${filename}.`);
+        toast.success(`Berhasil mengekspor ${filename}.`);
         return;
       }
     } catch {
       // Fallback to native Share sheet below when Expo Sharing is unavailable
     }
     await Share.share({ message: content, title: filename });
-    setStatusBanner(`Ringkasan ${filename} dibagikan.`);
+    toast.success(`Ringkasan ${filename} dibagikan.`);
   };
 
   const handleExportCsv = async () => {
@@ -153,16 +152,6 @@ export default function SettingsScreen() {
           paddingHorizontal: 16,
         }}>
         <Text className="text-3xl font-bold tracking-tight text-foreground">Settings</Text>
-
-        {statusBanner ? (
-          <StatusBanner
-            variant="info"
-            message={statusBanner}
-            actionLabel="Tutup"
-            onAction={() => setStatusBanner(null)}
-            className="mt-3"
-          />
-        ) : null}
 
         <Card className="mt-4 p-4">
           <Pressable
@@ -292,7 +281,7 @@ export default function SettingsScreen() {
         onSave={(next) => {
           updateProfile(next);
           setIsProfileOpen(false);
-          setStatusBanner('Profil dan data fisik berhasil diperbarui.');
+          toast.success('Profil dan data fisik berhasil diperbarui.');
         }}
       />
 
@@ -309,7 +298,7 @@ export default function SettingsScreen() {
         onSave={(next) => {
           updateProfile(next);
           setIsAccountInfoOpen(false);
-          setStatusBanner('Info akun berhasil diperbarui.');
+          toast.success('Info akun berhasil diperbarui.');
         }}
       />
 
@@ -326,7 +315,7 @@ export default function SettingsScreen() {
         onSave={(next) => {
           updateTargets(next);
           setIsTargetsOpen(false);
-          setStatusBanner('Target harian berhasil diperbarui.');
+          toast.success('Target harian berhasil diperbarui.');
         }}
       />
 
