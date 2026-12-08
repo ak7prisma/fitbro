@@ -22,17 +22,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { StatusBanner } from '@/components/ui/status-banner';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
+import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
+import { ForgotPasswordModal } from '@/features/auth/components/forgot-password-modal';
 import {
+  AccountInfoModal,
   BackupRestoreModal,
   InfoModal,
   LogoutConfirmModal,
   NotificationsModal,
   ProfileModal,
-  SecurityModal,
   TargetsModal,
   UnitsModal,
 } from '@/features/settings/components/settings-modals';
+import { SettingsSkeleton } from '@/features/settings/components/settings-skeleton';
 import type { InfoModalTopic, WeekStartDay, WeightUnit } from '@/features/settings/settings.types';
 import { Tone } from '@/theme/tokens';
 
@@ -62,6 +64,7 @@ function SettingsRow({ icon: Icon, label, value, onPress }: SettingsRowProps) {
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const hydrated = useStoreHydrated();
   const profile = useFitBroStore((s) => s.profile);
   const targets = useFitBroStore((s) => s.targets);
   const notifications = useFitBroStore((s) => s.notifications);
@@ -76,7 +79,8 @@ export default function SettingsScreen() {
 
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
+  const [isAccountInfoOpen, setIsAccountInfoOpen] = useState(false);
+  const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
   const [isUnitsOpen, setIsUnitsOpen] = useState(false);
   const [isTargetsOpen, setIsTargetsOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
@@ -135,6 +139,10 @@ export default function SettingsScreen() {
     await signOutAccount();
   };
 
+  if (!hydrated) {
+    return <SettingsSkeleton />;
+  }
+
   return (
     <View className="flex-1 bg-background">
       <ScrollView
@@ -187,15 +195,26 @@ export default function SettingsScreen() {
         </Card>
 
         <Text className="mt-5 text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
-          PREFERENSI
+          SECURITY
         </Text>
         <Card className="mt-2.5 px-4 py-1">
           <SettingsRow
-            icon={KeyRound}
-            label="Security"
-            onPress={() => setIsSecurityOpen(true)}
+            icon={User}
+            label="Informasi Akun"
+            onPress={() => setIsAccountInfoOpen(true)}
           />
           <Separator className="bg-border/80" />
+          <SettingsRow
+            icon={KeyRound}
+            label="Reset Password"
+            onPress={() => setIsResetPasswordOpen(true)}
+          />
+        </Card>
+
+        <Text className="mt-5 text-2xs font-semibold uppercase tracking-[1.2px] text-primary-light">
+          PREFERENSI
+        </Text>
+        <Card className="mt-2.5 px-4 py-1">
           <SettingsRow
             icon={Target}
             label="Target harian"
@@ -246,12 +265,6 @@ export default function SettingsScreen() {
             label="Terms & Conditions"
             onPress={() => setInfoTopic('terms')}
           />
-          <Separator className="bg-border/80" />
-          <SettingsRow
-            icon={KeyRound}
-            label="Security"
-            onPress={() => setIsSecurityOpen(true)}
-          />
         </Card>
 
         <Pressable
@@ -283,8 +296,8 @@ export default function SettingsScreen() {
         }}
       />
 
-      <SecurityModal
-        visible={isSecurityOpen}
+      <AccountInfoModal
+        visible={isAccountInfoOpen}
         profile={{
           displayName: profile.displayName,
           email: profile.email,
@@ -292,11 +305,18 @@ export default function SettingsScreen() {
           heightCm: profile.heightCm,
           ageYears: profile.ageYears,
         }}
-        onClose={() => setIsSecurityOpen(false)}
+        onClose={() => setIsAccountInfoOpen(false)}
         onSave={(next) => {
           updateProfile(next);
+          setIsAccountInfoOpen(false);
           setStatusBanner('Info akun berhasil diperbarui.');
         }}
+      />
+
+      <ForgotPasswordModal
+        visible={isResetPasswordOpen}
+        initialEmail={profile.email}
+        onClose={() => setIsResetPasswordOpen(false)}
       />
 
       <TargetsModal

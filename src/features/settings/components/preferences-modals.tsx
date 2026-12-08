@@ -1,9 +1,9 @@
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { AnimatedSwitch } from '@/components/ui/animated-switch';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/ui/segmented';
-import { Tone } from '@/theme/tokens';
 
 import type { NotificationPreferences, WeekStartDay, WeightUnit } from '../settings.types';
 
@@ -109,12 +109,10 @@ export function NotificationsModal({
               <Text className="text-sm font-semibold text-foreground">{row.title}</Text>
               <Text className="mt-0.5 text-xs text-muted-foreground">{row.description}</Text>
             </View>
-            <Switch
+            <AnimatedSwitch
               accessibilityLabel={row.title}
               value={prefs[row.key]}
               onValueChange={() => onToggle(row.key)}
-              trackColor={{ false: Tone.border, true: Tone.primary }}
-              thumbColor={Tone.white}
             />
           </View>
         ))}
