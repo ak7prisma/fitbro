@@ -15,13 +15,15 @@ import { ConsistencyCalendarModal } from '@/features/recovery/components/consist
 import { HealthConnectCard } from '@/features/recovery/components/health-connect-card';
 import { LogRecoveryModal } from '@/features/recovery/components/log-recovery-modal';
 import { RecoveryKpiRow } from '@/features/recovery/components/recovery-kpi-row';
+import { RecoverySkeleton } from '@/features/recovery/components/recovery-skeleton';
 import { SleepWeekCard } from '@/features/recovery/components/sleep-week-card';
 import { useRecoveryScreen } from '@/features/recovery/hooks/useRecoveryScreen';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
+import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
 import { Tone } from '@/theme/tokens';
 
 export default function RecoveryScreen() {
   const insets = useSafeAreaInsets();
+  const hydrated = useStoreHydrated();
   const { state, actions } = useRecoveryScreen();
   
   // Need targets and dailyModules for modals
@@ -29,6 +31,10 @@ export default function RecoveryScreen() {
   const dailyModules = useFitBroStore((s) => s.dailyModules);
   const workoutSchedules = useFitBroStore((s) => s.workoutSchedules);
   const weeklyTemplate = useFitBroStore((s) => s.weeklyTemplate);
+
+  if (!hydrated) {
+    return <RecoverySkeleton />;
+  }
 
   return (
     <View className="flex-1 bg-background">

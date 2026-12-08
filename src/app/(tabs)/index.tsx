@@ -11,10 +11,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BentoGrid } from '@/components/ui/bento';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { evaluateUserBioMetrics } from '@/core/engine/aggregators';
 import type { SyncStatusType } from '@/core/store/seedData';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
+import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
 import {
   formatIndonesianDate,
   formatWeekRange,
@@ -26,6 +27,7 @@ import { AiChatModal } from '@/features/ai/components/ai-chat-modal';
 import { DraggableAiFab } from '@/features/ai/components/draggable-ai-fab';
 import { AnalyticsSection } from '@/features/home/components/analytics-section';
 import { BodyMetricsModal } from '@/features/home/components/body-metrics-modal';
+import { HomeSkeleton } from '@/features/home/components/home-skeleton';
 import { NutritionCard } from '@/features/home/components/nutrition-card';
 import { ScheduleCard } from '@/features/home/components/schedule-card';
 import {
@@ -83,6 +85,7 @@ function SyncStatusPill({
 
 export default function TodayScreen() {
   const insets = useSafeAreaInsets();
+  const hydrated = useStoreHydrated();
   const [isBodyModalOpen, setIsBodyModalOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
@@ -163,13 +166,16 @@ export default function TodayScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingTop: insets.top + 16,
-          paddingBottom: 148,
-          paddingHorizontal: 16,
-        }}>
+      {!hydrated ? (
+        <HomeSkeleton />
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingTop: insets.top + 16,
+            paddingBottom: 148,
+            paddingHorizontal: 16,
+          }}>
         <View className="flex-row items-start justify-between gap-2">
           <View className="flex-1">
             <Text className="text-2xl font-bold tracking-tight text-foreground">
@@ -233,8 +239,10 @@ export default function TodayScreen() {
           </View>
         ) : null}
 
-        <ScheduleCard schedule={scheduleSummary} />
-        <NutritionCard nutrition={dailyNutrition} />
+        <BentoGrid className="mt-3">
+          <ScheduleCard schedule={scheduleSummary} />
+          <NutritionCard nutrition={dailyNutrition} />
+        </BentoGrid>
         <AnalyticsSection
           volume={volumeByRange}
           weight={weightSummary}
@@ -245,9 +253,10 @@ export default function TodayScreen() {
           weekLabel={formatWeekRange(selectedDateObj)}
           onPressLogWeight={() => setIsBodyModalOpen(true)}
         />
-      </ScrollView>
+        </ScrollView>
+      )}
 
-      <DraggableAiFab onPress={() => setIsAiChatOpen(true)} />
+      {hydrated ? <DraggableAiFab onPress={() => setIsAiChatOpen(true)} /> : null}
 
       <BodyMetricsModal
         visible={isBodyModalOpen}

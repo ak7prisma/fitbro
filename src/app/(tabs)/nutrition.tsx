@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
+import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
 import {
   formatShortIndonesianDate,
   isFutureLocalDate,
@@ -15,6 +15,7 @@ import { CustomHydrationModal } from '@/features/nutrition/components/custom-hyd
 import { HydrationCard } from '@/features/nutrition/components/hydration-card';
 import { MealGroupCard } from '@/features/nutrition/components/meal-group-card';
 import { NutritionSummaryCard } from '@/features/nutrition/components/nutrition-summary-card';
+import { NutritionSkeleton } from '@/features/nutrition/components/nutrition-skeleton';
 import { Tone } from '@/theme/tokens';
 
 const MEAL_GROUPS_ALL: { type: MealTypeKey; title: string }[] = [
@@ -33,6 +34,7 @@ function sumNullable(values: (number | null)[]): number {
 
 export default function NutritionScreen() {
   const insets = useSafeAreaInsets();
+  const hydrated = useStoreHydrated();
   const todayDate = useFitBroStore((s) => s.todayDate);
   const selectedDate = useFitBroStore((s) => s.selectedDate);
   const targets = useFitBroStore((s) => s.targets);
@@ -82,6 +84,10 @@ export default function NutritionScreen() {
     setActiveMealModal(null);
     setEditingItem(null);
   };
+
+  if (!hydrated) {
+    return <NutritionSkeleton />;
+  }
 
   return (
     <View className="flex-1 bg-background">

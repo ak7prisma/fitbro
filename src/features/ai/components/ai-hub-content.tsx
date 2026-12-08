@@ -1,7 +1,6 @@
 import { Bot, ChevronLeft, Send, X } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { cn } from '@/lib/utils';
@@ -135,11 +135,16 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
         ))}
 
         {aiLoading ? (
-          <View className="mt-3.5 flex-row items-center gap-2.5">
+          <View className="mt-3.5 flex-row items-start gap-2.5">
             <AssistantAvatar />
-            <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5">
-              <ActivityIndicator size="small" color={Tone.primaryLight} />
-              <Text className="text-xs text-muted-foreground">Sedang menyusun jawaban...</Text>
+            <View className="flex-1 gap-2.5 rounded-2xl border border-border bg-card px-3.5 py-3">
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="text-xs font-medium text-muted-foreground">
+                  Sedang menyusun jawaban...
+                </Text>
+                <Skeleton width={52} height={10} radius={5} />
+              </View>
+              <SkeletonText lines={3} lineHeight={10} gap={7} />
             </View>
           </View>
         ) : null}

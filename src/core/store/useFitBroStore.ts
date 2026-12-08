@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -300,3 +301,32 @@ export const useFitBroStore = create<FitBroStore>()(
     }
   )
 );
+
+export function useStoreHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(() => useFitBroStore.persist.hasHydrated());
+
+  useEffect(() => {
+    if (hydrated) return;
+
+    let active = true;
+    let settled = false;
+    const finish = () => {
+      if (!active || settled) return;
+      settled = true;
+      setHydrated(true);
+    };
+    if (useFitBroStore.persist.hasHydrated()) {
+      void Promise.resolve().then(finish);
+    }
+    const unsubscribe = useFitBroStore.persist.onFinishHydration(finish);
+    const fallback = setTimeout(finish, 2500);
+    void hydrationReady.then(finish);
+    return () => {
+      active = false;
+      unsubscribe();
+      clearTimeout(fallback);
+    };
+  }, [hydrated]);
+
+  return hydrated;
+}

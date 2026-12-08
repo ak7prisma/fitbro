@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { Tone } from '@/theme/tokens';
 
 export type MealAiEstimateMeta = {
@@ -108,6 +109,16 @@ export function MealPhotoEstimatorCard({
                   : 'Deteksi Makanan'}
           </Text>
         </Button>
+      ) : null}
+
+      {aiLoading ? (
+        <View className="mt-3 gap-2 rounded-xl border border-primary/25 bg-primary-soft/50 p-3">
+          <View className="flex-row items-center justify-between gap-2">
+            <Skeleton width="55%" height={11} radius={5} />
+            <Skeleton width={48} height={10} radius={5} />
+          </View>
+          <SkeletonText lines={2} lineHeight={9} gap={6} />
+        </View>
       ) : null}
 
       {aiPreviewGenerated ? (

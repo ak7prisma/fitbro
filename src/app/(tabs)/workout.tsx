@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { detectSessionPrs } from '@/core/engine/aggregators';
 import type { WorkoutScheduleRecord } from '@/core/store/seedData';
-import { useFitBroStore } from '@/core/store/useFitBroStore';
+import { useFitBroStore, useStoreHydrated } from '@/core/store/useFitBroStore';
 import { addDaysToLocalDate, getMondayToSundayRange } from '@/core/utils/date';
 import { ActiveWorkoutModal } from '@/features/workout/components/active-workout-modal';
 import { ExerciseLibraryView } from '@/features/workout/components/exercise-library-view';
@@ -14,6 +14,7 @@ import { ScheduleManagerModal } from '@/features/workout/components/schedule-man
 import { TodayPrCard } from '@/features/workout/components/today-pr-card';
 import { TodayWorkoutCard } from '@/features/workout/components/today-workout-card';
 import { WeekProgressCard } from '@/features/workout/components/week-progress-card';
+import { WorkoutSkeleton } from '@/features/workout/components/workout-skeleton';
 import { resolveScheduleForDate } from '@/features/workout/services/weeklySchedule';
 import {
   buildDisplayedPrs,
@@ -36,6 +37,7 @@ const WORKOUT_TABS: { value: WorkoutTabKey; label: string }[] = [
 
 export default function WorkoutScreen() {
   const insets = useSafeAreaInsets();
+  const hydrated = useStoreHydrated();
   const [activeTab, setActiveTab] = useState<WorkoutTabKey>('schedule');
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [activeSessionSchedule, setActiveSessionSchedule] =
@@ -114,6 +116,10 @@ export default function WorkoutScreen() {
     () => buildExerciseLibraryItems(exercises, lastPerformanceByExercise),
     [exercises, lastPerformanceByExercise]
   );
+
+  if (!hydrated) {
+    return <WorkoutSkeleton />;
+  }
 
   return (
     <View className="flex-1 bg-background">
