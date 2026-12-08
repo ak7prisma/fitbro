@@ -74,8 +74,7 @@ export function ActiveExerciseCard({
           ) : (
             <>
               <Text className="mt-0.5 text-2xs text-muted-foreground">
-                Target {group.targetSets} set · {group.repMin}-{group.repMax} reps · RPE{' '}
-                {group.targetRpe}
+                Target {group.targetSets} set · {group.repMin}-{group.repMax} reps
               </Text>
               <Text className="mt-0.5 text-2xs text-primary-light">
                 Sesi lalu: {group.lastRefLabel}
@@ -131,8 +130,7 @@ export function ActiveExerciseCard({
                     </Text>
                     <Text className="text-xs text-foreground">
                       {s.weightKg.trim() ? `${s.weightKg.trim()} kg` : '- kg'} ·{' '}
-                      {s.reps.trim() ? `${s.reps.trim()} reps` : '- reps'} · RPE{' '}
-                      {s.rpe.trim() || '-'}
+                      {s.reps.trim() ? `${s.reps.trim()} reps` : '- reps'}
                     </Text>
                   </View>
 
@@ -186,7 +184,7 @@ export function ActiveExerciseCard({
                   {currentSet.status === 'active' ? (
                     <Text className="text-2xs font-semibold text-workout">Set berjalan...</Text>
                   ) : !canStartCurrent ? (
-                    <Text className="text-2xs text-calorie">Isi Beban, Reps, & RPE dulu</Text>
+                    <Text className="text-2xs text-calorie">Isi Beban & Reps dulu</Text>
                   ) : (
                     <Text className="text-2xs text-muted-foreground">Ketuk Play untuk mulai</Text>
                   )}
@@ -227,19 +225,6 @@ export function ActiveExerciseCard({
                     keyboardType="number-pad"
                     placeholder={String(group.repMin)}
                     accessibilityLabel={`Repetisi set ${currentSet.setNumber} ${group.exerciseName}`}
-                  />
-                </View>
-
-                <View className="w-20">
-                  <Text className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    RPE
-                  </Text>
-                  <Input
-                    value={currentSet.rpe}
-                    onChangeText={(val) => onUpdateSet(currentSet.id, { rpe: val })}
-                    keyboardType="decimal-pad"
-                    placeholder={String(group.targetRpe)}
-                    accessibilityLabel={`RPE set ${currentSet.setNumber} ${group.exerciseName}`}
                   />
                 </View>
               </View>

@@ -12,7 +12,6 @@ export type ActiveSetDraft = {
   setType: 'warmup' | 'working';
   weightKg: string;
   reps: string;
-  rpe: string;
   status: SetLifecycle;
 };
 
@@ -95,7 +94,6 @@ export function buildInitialSessionGroups(
         setType: 'working',
         weightKg: '',
         reps: String(ex.repMin),
-        rpe: String(ex.targetRpe),
         status: 'idle',
       },
     ],
@@ -142,28 +140,16 @@ export function createNextSetDraft(group: ActiveExerciseGroup): ActiveSetDraft {
     setType: 'working',
     weightKg: last?.weightKg ?? '',
     reps: last?.reps ?? String(group.repMin),
-    rpe: last?.rpe ?? String(group.targetRpe),
     status: 'idle',
   };
 }
 
-export function validateSetRpe(rpeRaw: string, exerciseName: string): string | null {
-  const rpeVal = parseSetDecimal(rpeRaw);
-  if (
-    rpeVal !== null &&
-    (rpeVal < 6 || rpeVal > 10 || Math.round(rpeVal * 2) !== rpeVal * 2)
-  ) {
-    return `RPE pada ${exerciseName} harus antara 6.0-10.0 dengan kelipatan 0.5.`;
-  }
-  return null;
-}
-
 export function validateSetInputsBeforeStart(
-  set: Pick<ActiveSetDraft, 'weightKg' | 'reps' | 'rpe'>,
+  set: Pick<ActiveSetDraft, 'weightKg' | 'reps'>,
   exerciseName: string
 ): string | null {
-  if (!set.weightKg.trim() || !set.reps.trim() || !set.rpe.trim()) {
-    return `Isi Beban (kg), Reps, dan RPE pada ${exerciseName} sebelum memulai set.`;
+  if (!set.weightKg.trim() || !set.reps.trim()) {
+    return `Isi Beban (kg) dan Reps pada ${exerciseName} sebelum memulai set.`;
   }
   const weightVal = parseNullableDecimal(set.weightKg);
   if (weightVal === null || Number.isNaN(weightVal)) {
@@ -173,14 +159,10 @@ export function validateSetInputsBeforeStart(
   if (repsVal === null || Number.isNaN(repsVal) || repsVal < 1) {
     return `Reps pada ${exerciseName} harus minimal 1.`;
   }
-  const rpeParsed = parseNullableDecimal(set.rpe);
-  if (rpeParsed === null || Number.isNaN(rpeParsed)) {
-    return `RPE pada ${exerciseName} harus berupa angka 6.0-10.0.`;
-  }
-  return validateSetRpe(set.rpe, exerciseName);
+  return null;
 }
 
-export function isSetReadyToStart(set: Pick<ActiveSetDraft, 'weightKg' | 'reps' | 'rpe'>): boolean {
+export function isSetReadyToStart(set: Pick<ActiveSetDraft, 'weightKg' | 'reps'>): boolean {
   return validateSetInputsBeforeStart(set, 'Set') === null;
 }
 
@@ -192,8 +174,6 @@ export function extractCompletedFlatSets(
   for (const group of groups) {
     for (const s of group.sets) {
       if (s.status !== 'completed') continue;
-      const err = validateSetRpe(s.rpe, group.exerciseName);
-      if (err) return { ok: false, error: err };
 
       flatSets.push({
         exerciseId: group.exerciseId,
@@ -202,7 +182,7 @@ export function extractCompletedFlatSets(
         setType: s.setType,
         weightKg: parseSetDecimal(s.weightKg),
         reps: parseSetDecimal(s.reps),
-        rpe: parseSetDecimal(s.rpe),
+        rpe: null,
       });
     }
   }

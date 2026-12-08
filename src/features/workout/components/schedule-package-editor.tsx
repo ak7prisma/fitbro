@@ -177,20 +177,6 @@ export function SchedulePackageEditor({
                     updateTarget(item.id, { repMax: Math.min(40, item.repMax + 1) })
                   }
                 />
-                <StepperPill
-                  label="RPE"
-                  valueLabel={String(item.targetRpe)}
-                  onDecrement={() =>
-                    updateTarget(item.id, {
-                      targetRpe: Math.max(6, Number((item.targetRpe - 0.5).toFixed(1))),
-                    })
-                  }
-                  onIncrement={() =>
-                    updateTarget(item.id, {
-                      targetRpe: Math.min(10, Number((item.targetRpe + 0.5).toFixed(1))),
-                    })
-                  }
-                />
               </View>
             </Card>
           ))}

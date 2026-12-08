@@ -199,7 +199,6 @@ function ActiveWorkoutContent({
                 setType: 'working' as const,
                 weightKg: '',
                 reps: String(group.repMin),
-                rpe: String(group.targetRpe),
                 status: 'idle' as const,
               },
             ],

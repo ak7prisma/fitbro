@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Separator } from '@/components/ui/separator';
-import { formatDecimal, formatThousands, formatWeight } from '@/core/utils/format';
+import { formatDecimal, formatWeight } from '@/core/utils/format';
 import { Tone } from '@/theme/tokens';
 
 import type { WorkoutDayPlan } from '../workout.sample';
@@ -126,14 +126,6 @@ export function TodayWorkoutCard({
           </View>
           <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
             <Text className="text-[10px] font-semibold uppercase text-muted-foreground">
-              Total volume
-            </Text>
-            <Text className="mt-0.5 text-base font-bold text-foreground">
-              {formatThousands(summary?.totalTonnageKg ?? 0)} kg
-            </Text>
-          </View>
-          <View className="flex-1 rounded-xl border border-border bg-background/60 p-2.5">
-            <Text className="text-[10px] font-semibold uppercase text-muted-foreground">
               Gerakan
             </Text>
             <Text className="mt-0.5 text-base font-bold text-foreground">
@@ -159,7 +151,6 @@ export function TodayWorkoutCard({
                     <Text className="mt-0.5 text-xs text-muted-foreground">
                       {item.workingSets} set kerja
                       {item.warmupSets > 0 ? ` · ${item.warmupSets} warmup` : ''}
-                      {item.tonnageKg > 0 ? ` · Vol ${formatThousands(item.tonnageKg)} kg` : ''}
                     </Text>
                   </View>
                   <Text className="text-xs font-semibold text-workout">
@@ -168,7 +159,6 @@ export function TodayWorkoutCard({
                       : item.bestReps !== null
                         ? `${item.bestReps} reps`
                         : 'Tercatat'}
-                    {item.bestRpe !== null ? ` · RPE ${formatRpe(item.bestRpe)}` : ''}
                   </Text>
                 </View>
               </Fragment>
@@ -287,8 +277,7 @@ export function TodayWorkoutCard({
                   <View className="flex-1">
                     <Text className="text-sm font-semibold text-foreground">{exercise.name}</Text>
                     <Text className="mt-0.5 text-xs text-muted-foreground">
-                      {exercise.targetSets} × {exercise.repMin}-{exercise.repMax} · RPE{' '}
-                      {formatRpe(exercise.targetRpe)}
+                      {exercise.targetSets} × {exercise.repMin}-{exercise.repMax}
                     </Text>
                     {hint ? (
                       <Text className="mt-0.5 text-2xs font-medium text-workout">{hint}</Text>

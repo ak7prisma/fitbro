@@ -12,7 +12,6 @@ import {
   MAX_REST_SECONDS,
   sortGroupsActiveFirst,
   validateSetInputsBeforeStart,
-  validateSetRpe,
 } from '../activeSession';
 
 const SAMPLE_SCHEDULE: WorkoutScheduleRecord = {
@@ -56,7 +55,7 @@ describe('Active workout set-by-set session helpers', () => {
     expect(formatRestCountdown(0)).toBe('00:00');
   });
 
-  it('marks exercise completed once targetSets working sets are completed and rejects invalid RPE', () => {
+  it('marks exercise completed once targetSets working sets are completed', () => {
     const groups = buildInitialSessionGroups(SAMPLE_SCHEDULE, {});
     expect(extractCompletedFlatSets(groups).ok).toBe(false);
 
@@ -64,7 +63,6 @@ describe('Active workout set-by-set session helpers', () => {
       ...groups[0].sets[0],
       weightKg: '24',
       reps: '10',
-      rpe: '8',
       status: 'completed',
     };
     const s2 = createNextSetDraft(groups[0]);
@@ -81,20 +79,17 @@ describe('Active workout set-by-set session helpers', () => {
     if (extracted.ok) {
       expect(extracted.sets).toHaveLength(3);
       expect(extracted.sets[0].weightKg).toBe(24);
+      expect(extracted.sets[0].rpe).toBeNull();
     }
-
-    expect(validateSetRpe('8.3', 'Incline Dumbbell Press')).not.toBeNull();
-    expect(validateSetRpe('8.5', 'Incline Dumbbell Press')).toBeNull();
   });
 
-  it('requires Beban, Reps, and RPE to be non-empty before starting a set and caps rest at 10m', () => {
-    expect(isSetReadyToStart({ weightKg: '', reps: '8', rpe: '8' })).toBe(false);
-    expect(isSetReadyToStart({ weightKg: '20', reps: '', rpe: '8' })).toBe(false);
-    expect(isSetReadyToStart({ weightKg: '20', reps: '8', rpe: '' })).toBe(false);
+  it('requires Beban and Reps to be non-empty before starting a set and caps rest at 10m', () => {
+    expect(isSetReadyToStart({ weightKg: '', reps: '8' })).toBe(false);
+    expect(isSetReadyToStart({ weightKg: '20', reps: '' })).toBe(false);
     expect(
-      validateSetInputsBeforeStart({ weightKg: '', reps: '8', rpe: '8' }, 'Bench Press')
+      validateSetInputsBeforeStart({ weightKg: '', reps: '8' }, 'Bench Press')
     ).not.toBeNull();
-    expect(isSetReadyToStart({ weightKg: '0', reps: '12', rpe: '8' })).toBe(true);
+    expect(isSetReadyToStart({ weightKg: '0', reps: '12' })).toBe(true);
 
     const now = 1_700_000_000_000;
     const capped = applyRestTimeAdjustment(now + 540_000, 540, 120, now);
@@ -134,7 +129,7 @@ describe('Active workout set-by-set session helpers', () => {
     expect(groups.every((g) => !g.isCollapsed)).toBe(true);
 
     // Complete first exercise (3 working sets)
-    groups[0].sets[0] = { ...groups[0].sets[0], weightKg: '20', reps: '10', rpe: '8', status: 'completed' };
+    groups[0].sets[0] = { ...groups[0].sets[0], weightKg: '20', reps: '10', status: 'completed' };
     const s2 = createNextSetDraft(groups[0]);
     s2.status = 'completed';
     const s3 = createNextSetDraft(groups[0]);
