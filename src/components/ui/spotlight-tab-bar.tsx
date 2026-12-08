@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
@@ -126,6 +127,14 @@ export function SpotlightTabBar({ activeIndex, tabCount, children }: SpotlightTa
       <View
         style={[styles.barShadow, styles.glassBar]}
         className="mb-1 overflow-hidden rounded-full border px-1.5">
+        <BlurView
+          blurMethod="dimezisBlurView"
+          intensity={60}
+          tint="dark"
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.glassTint} pointerEvents="none" />
         <View style={styles.glassSheen} pointerEvents="none" />
         <View
           onLayout={(e) => {
@@ -204,8 +213,12 @@ const styles = StyleSheet.create({
     elevation: 16,
   },
   glassBar: {
-    backgroundColor: 'rgba(20, 18, 28, 0.58)',
+    backgroundColor: 'rgba(11, 10, 16, 0.12)',
     borderColor: 'rgba(167, 139, 250, 0.28)',
+  },
+  glassTint: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(11, 10, 16, 0.42)',
   },
   glassSheen: {
     ...StyleSheet.absoluteFill,

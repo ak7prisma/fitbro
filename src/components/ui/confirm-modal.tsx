@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react-native';
 import { Modal, Pressable, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,8 @@ export function ConfirmModal({
           onPress={onCancel}
           className="absolute inset-0"
         />
-        <View
+        <Animated.View
+          entering={ZoomIn.springify().damping(18).stiffness(260)}
           style={{ paddingBottom: Math.max(insets.bottom, 20) }}
           className="w-full max-w-md rounded-2xl border border-border bg-card p-5">
           <View className="flex-row items-center gap-3">
@@ -75,7 +77,7 @@ export function ConfirmModal({
               onPress={onConfirm}
             />
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

@@ -1,7 +1,8 @@
 import { Check, Moon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { AnimatedSwitch } from '@/components/ui/animated-switch';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -227,7 +228,7 @@ export function ScheduleManagerModal({
                 Hari {getWeekdayLabel(selectedWeekday)} setiap minggu
               </Text>
             </View>
-            <Switch
+            <AnimatedSwitch
               accessibilityLabel={`Toggle Workout atau Rest untuk hari ${getWeekdayLabel(selectedWeekday)}`}
               value={!isRestMode}
               onValueChange={(workoutEnabled) => {
@@ -242,8 +243,6 @@ export function ScheduleManagerModal({
                   }
                 }
               }}
-              trackColor={{ false: Tone.border, true: Tone.primary }}
-              thumbColor={Tone.white}
             />
           </View>
 

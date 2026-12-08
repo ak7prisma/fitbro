@@ -106,10 +106,6 @@ export function SleepWeekCard({ days, weekRangeLabel }: SleepWeekCardProps) {
         </View>
       ) : null}
 
-      <Text className="mt-3 text-xs leading-4 text-muted-foreground">
-        Tinggi bar = durasi tidur. Bar gelap = di bawah target. Garis putus = belum diisi.
-      </Text>
-
       <View className="mt-3.5 flex-row items-center gap-2">
         <Text className="w-12 text-xs text-muted-foreground">Latihan</Text>
         <View className="flex-1 flex-row justify-between">

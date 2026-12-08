@@ -25,7 +25,7 @@ export function ScheduleCard({ schedule }: { schedule: ScheduleCardSummary }) {
           : 'Direncanakan';
 
   return (
-    <Card className="mt-4 p-4">
+    <Card className="p-4">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
           <Text className="text-2xs font-semibold uppercase tracking-[1.5px] text-primary-light">

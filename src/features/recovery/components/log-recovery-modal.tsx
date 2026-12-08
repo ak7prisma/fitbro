@@ -1,8 +1,9 @@
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnimatedSwitch } from '@/components/ui/animated-switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -184,12 +185,10 @@ function LogRecoveryContent({
                 Tidak ada sesi latihan beban hari ini
               </Text>
             </View>
-            <Switch
+            <AnimatedSwitch
               accessibilityLabel="Tandai hari ini sebagai hari istirahat"
               value={isRestDay}
               onValueChange={setIsRestDay}
-              trackColor={{ false: Tone.border, true: Tone.primary }}
-              thumbColor={Tone.white}
             />
           </View>
 

@@ -25,7 +25,7 @@ export function NutritionCard({ nutrition }: { nutrition: TodayNutritionSummary 
     nutrition.calorieTarget > 0 ? (nutrition.calories / nutrition.calorieTarget) * 100 : 0;
 
   return (
-    <Card className="mt-3 p-4">
+    <Card className="p-4">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           <View className="h-8 w-8 items-center justify-center rounded-full bg-calorie/15">

@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import { BentoCell, BentoColumn, BentoRow } from '@/components/ui/bento';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { SegmentedControl } from '@/components/ui/segmented';
@@ -76,7 +77,9 @@ export function AnalyticsSection({
 }: AnalyticsProps) {
   const [range, setRange] = useState<RangeKey>('7D');
   const { width } = useWindowDimensions();
-  const chartWidth = Math.min(Math.max(width - 64, 220), 520);
+
+  const contentWidth = Math.max(260, width - 32);
+  const weightInnerWidth = Math.max(80, Math.min(((contentWidth - 12) * 1.3) / 2.3 - 32, 520));
 
   const rows = volume[range];
   const maxSets = Math.max(...rows.map((row) => row.sets), 1);
@@ -84,7 +87,7 @@ export function AnalyticsSection({
   const TrendIcon = weightDown ? ArrowDownRight : ArrowUpRight;
 
   return (
-    <View className="mt-6">
+    <View className="mt-6 gap-3">
       <View className="flex-row items-center justify-between">
         <Text className="text-xl font-semibold text-foreground">Analytics</Text>
         <View className="rounded-full border border-border bg-card px-3 py-1">
@@ -96,11 +99,10 @@ export function AnalyticsSection({
         options={RANGE_OPTIONS}
         value={range}
         onChange={(value) => setRange(value as RangeKey)}
-        className="mt-3"
         accessibilityLabel="Rentang waktu analitik"
       />
 
-      <Card className="mt-3 p-4">
+      <Card className="p-4">
         <View className="flex-row items-center justify-between">
           <Text className="text-sm font-medium text-foreground">Volume per otot</Text>
           <Text className="text-2xs text-muted-foreground">working set</Text>
@@ -118,28 +120,46 @@ export function AnalyticsSection({
         )}
       </Card>
 
-      <Card className="mt-3 p-4">
-        <View className="flex-row items-center justify-between gap-2">
-          <Text className="text-sm font-medium text-foreground">Berat badan</Text>
-          <View className="flex-row items-center gap-3">
+      <BentoRow>
+        <BentoCell flex={1.3}>
+          <Card className="h-full justify-between p-4">
+            <View className="flex-row items-center justify-between gap-2">
+              <Text className="text-sm font-medium text-foreground">Berat badan</Text>
+              <View className="flex-row items-center gap-2">
+                {weight.currentKg > 0 ? (
+                  <View className="flex-row items-center gap-1">
+                    <TrendIcon
+                      size={14}
+                      color={weightDown ? Tone.workout : Tone.calorie}
+                      strokeWidth={2}
+                    />
+                    <Text
+                      className={
+                        weightDown
+                          ? 'text-sm font-semibold text-workout'
+                          : 'text-sm font-semibold text-calorie'
+                      }>
+                      {formatDecimal(weight.currentKg)} kg
+                    </Text>
+                  </View>
+                ) : (
+                  <Text className="text-xs text-muted-foreground">Belum diisi</Text>
+                )}
+              </View>
+            </View>
             {weight.currentKg > 0 ? (
-              <View className="flex-row items-center gap-1">
-                <TrendIcon
-                  size={14}
-                  color={weightDown ? Tone.workout : Tone.calorie}
-                  strokeWidth={2}
+              <View className="mt-3">
+                <Sparkline
+                  data={weight.series}
+                  width={weightInnerWidth}
+                  height={52}
+                  id="weight-spark"
                 />
-                <Text
-                  className={
-                    weightDown
-                      ? 'text-sm font-semibold text-workout'
-                      : 'text-sm font-semibold text-calorie'
-                  }>
-                  {formatDecimal(weight.currentKg)} kg
-                </Text>
               </View>
             ) : (
-              <Text className="text-xs text-muted-foreground">Belum diisi</Text>
+              <Text className="mt-2 text-xs leading-4 text-muted-foreground">
+                Ketuk Catat untuk mengisi berat badan, lingkar perut, dan kondisi tubuh hari ini.
+              </Text>
             )}
             {onPressLogWeight ? (
               <Pressable
@@ -147,74 +167,69 @@ export function AnalyticsSection({
                 accessibilityLabel="Catat berat badan dan lingkar perut"
                 hitSlop={10}
                 onPress={onPressLogWeight}
-                className="px-1">
-                <Text className="text-sm font-semibold text-primary-light">Catat</Text>
+                className="mt-3 self-start rounded-full bg-primary/15 px-3 py-1.5 active:opacity-80">
+                <Text className="text-xs font-semibold text-primary-light">Catat</Text>
               </Pressable>
             ) : null}
-          </View>
-        </View>
-        {weight.currentKg > 0 ? (
-          <View className="mt-3">
-            <Sparkline data={weight.series} width={chartWidth} height={52} id="weight-spark" />
-          </View>
-        ) : (
-          <Text className="mt-2 text-xs text-muted-foreground">
-            Ketuk Catat untuk mengisi berat badan, lingkar perut, dan kondisi tubuh hari ini.
-          </Text>
-        )}
-      </Card>
+          </Card>
+        </BentoCell>
 
-      <View className="mt-3 flex-row gap-3">
-        <Card className="flex-1 p-3.5">
-          <View className="flex-row items-center gap-1.5">
-            <Moon size={13} color={Tone.recovery} strokeWidth={2} />
-            <Text className="text-2xs uppercase tracking-wide text-muted-foreground">
-              Rata-rata tidur
-            </Text>
-          </View>
-          <Text className="mt-1.5 text-lg font-bold text-foreground">
-            {averages.sleepAvgMinutes !== null ? formatDuration(averages.sleepAvgMinutes) : '-'}
-          </Text>
-          <Text className="text-2xs text-muted-foreground">
-            Target {formatDuration(averages.sleepTargetMinutes)}
-          </Text>
-          <Progress
-            value={
-              averages.sleepAvgMinutes !== null && averages.sleepTargetMinutes > 0
-                ? (averages.sleepAvgMinutes / averages.sleepTargetMinutes) * 100
-                : 0
-            }
-            className="mt-2 h-1"
-            indicatorClassName="bg-recovery"
-          />
-        </Card>
+        <BentoColumn>
+          <Card className="flex-1 justify-between p-3.5">
+            <View className="flex-row items-center gap-1.5">
+              <Moon size={13} color={Tone.recovery} strokeWidth={2} />
+              <Text className="text-2xs uppercase tracking-wide text-muted-foreground">
+                Rata-rata tidur
+              </Text>
+            </View>
+            <View>
+              <Text className="mt-1.5 text-lg font-bold text-foreground">
+                {averages.sleepAvgMinutes !== null ? formatDuration(averages.sleepAvgMinutes) : '-'}
+              </Text>
+              <Text className="text-2xs text-muted-foreground">
+                Target {formatDuration(averages.sleepTargetMinutes)}
+              </Text>
+              <Progress
+                value={
+                  averages.sleepAvgMinutes !== null && averages.sleepTargetMinutes > 0
+                    ? (averages.sleepAvgMinutes / averages.sleepTargetMinutes) * 100
+                    : 0
+                }
+                className="mt-2 h-1"
+                indicatorClassName="bg-recovery"
+              />
+            </View>
+          </Card>
 
-        <Card className="flex-1 p-3.5">
-          <View className="flex-row items-center gap-1.5">
-            <Flame size={13} color={Tone.calorie} strokeWidth={2} />
-            <Text className="text-2xs uppercase tracking-wide text-muted-foreground">
-              Rata-rata kalori
-            </Text>
-          </View>
-          <Text className="mt-1.5 text-lg font-bold text-foreground">
-            {averages.calorieAvg !== null ? formatThousands(averages.calorieAvg) : '-'}
-          </Text>
-          <Text className="text-2xs text-muted-foreground">
-            Target {formatThousands(averages.calorieTarget)} kcal
-          </Text>
-          <Progress
-            value={
-              averages.calorieAvg !== null && averages.calorieTarget > 0
-                ? (averages.calorieAvg / averages.calorieTarget) * 100
-                : 0
-            }
-            className="mt-2 h-1"
-            indicatorClassName="bg-calorie"
-          />
-        </Card>
-      </View>
+          <Card className="flex-1 justify-between p-3.5">
+            <View className="flex-row items-center gap-1.5">
+              <Flame size={13} color={Tone.calorie} strokeWidth={2} />
+              <Text className="text-2xs uppercase tracking-wide text-muted-foreground">
+                Rata-rata kalori
+              </Text>
+            </View>
+            <View>
+              <Text className="mt-1.5 text-lg font-bold text-foreground">
+                {averages.calorieAvg !== null ? formatThousands(averages.calorieAvg) : '-'}
+              </Text>
+              <Text className="text-2xs text-muted-foreground">
+                Target {formatThousands(averages.calorieTarget)} kcal
+              </Text>
+              <Progress
+                value={
+                  averages.calorieAvg !== null && averages.calorieTarget > 0
+                    ? (averages.calorieAvg / averages.calorieTarget) * 100
+                    : 0
+                }
+                className="mt-2 h-1"
+                indicatorClassName="bg-calorie"
+              />
+            </View>
+          </Card>
+        </BentoColumn>
+      </BentoRow>
 
-      <Card className="mt-3 p-4">
+      <Card className="p-4">
         <View className="flex-row items-center gap-2">
           <View className="h-9 w-9 items-center justify-center rounded-full bg-workout/15">
             <TrendingUp size={16} color={Tone.workout} strokeWidth={2} />
@@ -233,7 +248,7 @@ export function AnalyticsSection({
         </Text>
       </Card>
 
-      <Card className="mt-3 p-4">
+      <Card className="p-4">
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-1">
             <Text className="text-sm font-medium text-foreground">Data Fisik & Analisis AI</Text>
@@ -299,7 +314,7 @@ export function AnalyticsSection({
       </Card>
 
       {latestPr ? (
-        <Card className="mt-3 p-4">
+        <Card className="p-4">
           <View className="flex-row items-center justify-between">
             <Text className="text-sm font-medium text-foreground">PR terbaru</Text>
             <Pressable
