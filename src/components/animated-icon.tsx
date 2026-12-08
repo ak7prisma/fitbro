@@ -1,81 +1,89 @@
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Dimensions, StyleSheet, View } from 'react-native';
+import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 
-export function AnimatedSplashOverlay() {
-  const [visible, setVisible] = useState(true);
-  const [opacity] = useState(() => new Animated.Value(1));
+export { AnimatedSplashOverlay } from './animated-splash-overlay';
 
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-    const timer = setTimeout(() => {
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }).start(() => setVisible(false));
-    }, 700);
+const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
+const DURATION = 600;
 
-    return () => {
-      clearTimeout(timer);
-      opacity.stopAnimation();
-    };
-  }, [opacity]);
+const keyframe = new Keyframe({
+  0: {
+    transform: [{ scale: INITIAL_SCALE_FACTOR }],
+  },
+  100: {
+    transform: [{ scale: 1 }],
+    easing: Easing.elastic(0.7),
+  },
+});
 
-  if (!visible) return null;
+const logoKeyframe = new Keyframe({
+  0: {
+    transform: [{ scale: 1.3 }],
+    opacity: 0,
+  },
+  40: {
+    transform: [{ scale: 1.3 }],
+    opacity: 0,
+    easing: Easing.elastic(0.7),
+  },
+  100: {
+    opacity: 1,
+    transform: [{ scale: 1 }],
+    easing: Easing.elastic(0.7),
+  },
+});
 
+const glowKeyframe = new Keyframe({
+  0: {
+    transform: [{ rotateZ: '0deg' }],
+  },
+  100: {
+    transform: [{ rotateZ: '7200deg' }],
+  },
+});
+
+export function AnimatedIcon() {
   return (
-    <Animated.View style={[styles.splashOverlay, { opacity }]}>
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>F</Text>
-      </View>
-      <Text style={styles.wordmark}>
-        FIT<Text style={styles.wordmarkAccent}>Bro</Text>
-      </Text>
-      <Text style={styles.status}>Menyiapkan data lokal...</Text>
-    </Animated.View>
+    <View style={styles.iconContainer}>
+      <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
+        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
+      </Animated.View>
+
+      <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
+      <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
+        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  splashOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#0B0A10',
-    alignItems: 'center',
+  imageContainer: {
     justifyContent: 'center',
-    zIndex: 1000,
-  },
-  badge: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
     alignItems: 'center',
+  },
+  glow: {
+    width: 201,
+    height: 201,
+    position: 'absolute',
+  },
+  iconContainer: {
     justifyContent: 'center',
-    backgroundColor: '#8B5CF6',
-    shadowColor: '#8B5CF6',
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 12,
+    alignItems: 'center',
+    width: 128,
+    height: 128,
+    zIndex: 100,
   },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 34,
-    fontWeight: '800',
+  image: {
+    width: 76,
+    height: 71,
   },
-  wordmark: {
-    marginTop: 16,
-    color: '#F5F3FA',
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  wordmarkAccent: {
-    color: '#A78BFA',
-  },
-  status: {
-    marginTop: 8,
-    color: '#A1A1AA',
-    fontSize: 12,
+  background: {
+    borderRadius: 40,
+    experimental_backgroundImage: `linear-gradient(180deg, #3C9FFE, #0274DF)`,
+    width: 128,
+    height: 128,
+    position: 'absolute',
   },
 });
