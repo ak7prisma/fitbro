@@ -50,8 +50,8 @@ export function MealPhotoEstimatorCard({
       ) : (
         <View className="items-center rounded-xl border border-dashed border-border bg-secondary/35 py-5">
           <Camera size={24} color={Tone.mutedForeground} strokeWidth={2} />
-          <Text className="mt-2 text-xs text-muted-foreground">
-            Foto makanan disimpan lokal sebelum dianalisis AI
+          <Text className="mt-2 px-4 text-center text-xs text-muted-foreground">
+            Foto disimpan lokal. Analisis Gemini Vision bersifat opt-in dan butuh internet.
           </Text>
         </View>
       )}
@@ -100,12 +100,12 @@ export function MealPhotoEstimatorCard({
           )}
           <Text className="text-sm font-semibold text-primary-foreground">
             {aiLoading
-              ? 'Mendeteksi makanan dengan YOLO...'
+              ? 'Menganalisis dengan Gemini...'
               : aiPreviewGenerated
-                ? 'Deteksi Ulang Makanan'
+                ? 'Analisis Ulang (Gemini)'
                 : aiError
-                  ? 'Coba Lagi Deteksi'
-                  : 'Deteksi Makanan'}
+                  ? 'Coba Lagi Analisis'
+                  : 'Analisis dengan Gemini (butuh internet)'}
           </Text>
         </Button>
       ) : null}
@@ -115,18 +115,18 @@ export function MealPhotoEstimatorCard({
           <View className="flex-row items-center gap-2">
             <ScanLine size={15} color={Tone.primaryLight} strokeWidth={2} />
             <Text className="text-xs font-semibold text-foreground">
-              Hasil deteksi YOLO: mohon periksa dan sesuaikan
+              Estimasi Gemini Vision + TKPI: cek sebelum simpan
             </Text>
           </View>
           <Text className="mt-1 text-2xs text-muted-foreground">
-            {aiMeta?.rangeLabel ?? 'Hasil deteksi'} · Keyakinan:{' '}
+            {aiMeta?.rangeLabel ?? 'Hasil analisis'} · Keyakinan:{' '}
             {aiMeta?.confidence ?? 'Sedang'}
           </Text>
           <View className="mt-2 flex-row items-center gap-1.5">
             <Info size={13} color={Tone.primaryLight} strokeWidth={2} />
             <Text className="flex-1 text-2xs text-muted-foreground">
               {aiMeta?.limitationsNote ??
-                'Porsi dan angka kalori dapat dikoreksi sebelum disimpan.'}
+                'Foto dikirim hanya saat Anda menekan analisis. Koreksi nama, gram, dan nilai gizi sebelum menyimpan.'}
             </Text>
           </View>
         </View>

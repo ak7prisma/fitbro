@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Trash2 } from 'lucide-react-native';
@@ -13,9 +14,14 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented';
 import type { MealItemRecord, MealTypeKey } from '@/core/store/seedData';
+import { getLocalDateString } from '@/core/utils/date';
 import { formatNutrition, parseNullableDecimal } from '@/core/utils/format';
 import { calculateFoodNutrition } from '@/features/nutrition/services/nutritionCalculator';
-import { requestFoodDetection } from '@/services/ai/geminiClient';
+import {
+  mapFoodNameToTkpi,
+  mapVisionItemsToMappedFoods,
+} from '@/features/nutrition/services/tkpiMapping';
+import { requestFoodVisionEstimate } from '@/services/ai/geminiClient';
 import { Tone } from '@/theme/tokens';
 
 import { DetectedFoodReviewList, type DetectionReviewRow } from './detected-food-review-list';
@@ -94,6 +100,22 @@ const MACRO_INPUT_ROWS: [
 
 function makeRowId(): string {
   return `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function persistMealPhoto(uri: string): string {
+  try {
+    const photosDir = new Directory(Paths.document, 'meal-photos');
+    if (!photosDir.exists) {
+      photosDir.create({ intermediates: true, idempotent: true });
+    }
+    const extMatch = uri.match(/\.([a-zA-Z0-9]+)(?:\?|$)/);
+    const ext = (extMatch?.[1] ?? 'jpg').toLowerCase();
+    const dest = new File(photosDir, `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`);
+    new File(uri).copy(dest);
+    return dest.uri;
+  } catch {
+    return uri;
+  }
 }
 
 function AddMealItemContent({
@@ -180,14 +202,20 @@ function AddMealItemContent({
         [{ resize: { width: 1024 } }],
         { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG }
       );
-      setLocalPhotoUri(compressed.uri);
-      setPhotoStatusMsg('Foto terkompresi lokal (maks 1024px). Belum dikirim ke AI.');
+      const persistedUri = persistMealPhoto(compressed.uri);
+      setLocalPhotoUri(persistedUri);
+      setPhotoStatusMsg(
+        'Foto tersimpan lokal. Tekan "Analisis dengan Gemini" untuk mengenali makanan (butuh internet).'
+      );
     } catch {
       setPhotoStatusMsg('Kamera/galeri tidak tersedia di perangkat ini; gunakan pratinjau lokal.');
     }
   };
 
-  const syncFormFromRows = (rows: DetectionReviewRow[]) => {
+  const syncFormFromRows = (
+    rows: DetectionReviewRow[],
+    metaOverride?: Pick<MealAiEstimateMeta, 'confidence' | 'rangeLabel' | 'limitationsNote'>
+  ) => {
     const names = rows.map((row) => row.label.trim()).filter(Boolean).join(', ');
     setValue('foodName', names || 'Makanan');
 
@@ -224,9 +252,10 @@ function AddMealItemContent({
     setValue('fatText', baselineFat);
 
     setAiMeta((previous) => ({
-      confidence: previous?.confidence ?? 'Sedang',
-      rangeLabel: `${rows.length} deteksi`,
+      confidence: metaOverride?.confidence ?? previous?.confidence ?? 'Sedang',
+      rangeLabel: metaOverride?.rangeLabel ?? `${rows.length} item`,
       limitationsNote:
+        metaOverride?.limitationsNote ??
         previous?.limitationsNote ??
         'Isi berat gram per makanan. Nilai gizi dihitung dari berat yang Anda konfirmasi dan referensi TKPI. Periksa sebelum menyimpan.',
       baselineCalories,
@@ -238,71 +267,82 @@ function AddMealItemContent({
 
   const handleRequestAiPreview = async () => {
     if (!localPhotoUri) {
-      setAiError('Pilih atau ambil foto makanan terlebih dahulu sebelum analisis AI.');
+      setAiError('Pilih atau ambil foto makanan terlebih dahulu.');
       return;
     }
     setAiLoading(true);
     setAiError(null);
     try {
-      const result = await requestFoodDetection(localPhotoUri);
-      if (result.detections.length === 0) {
+      const result = await requestFoodVisionEstimate({
+        uri: localPhotoUri,
+        mimeType: 'image/jpeg',
+        localDate: getLocalDateString(),
+      });
+      if (result.items.length === 0) {
         setAiPreviewGenerated(false);
         setDetectionRows([]);
         setAiMeta(null);
-        setAiError(result.limitations_note || 'Tidak ada makanan yang terdeteksi. Gunakan input manual.');
+        setAiError(
+          result.limitations_note ||
+            'Tidak ada makanan yang teridentifikasi. Gunakan input manual.'
+        );
         return;
       }
 
-      const rows: DetectionReviewRow[] = result.detections.map((detection, index) => ({
-        id: `det-${index + 1}`,
-        label: detection.class_name,
-        originalClass: detection.class_name,
-        confidence: detection.confidence,
-        gramsText: '',
-        mappingStatus: detection.tkpi_mapping.status,
-        tkpiName: detection.tkpi_mapping.tkpi_name,
-        tkpiCode: detection.tkpi_mapping.tkpi_code,
-        notes: detection.tkpi_mapping.notes,
-        per100g: detection.nutrition_per_100g ?? null,
+      const mappedItems = mapVisionItemsToMappedFoods(result.items);
+      const rows: DetectionReviewRow[] = mappedItems.map((item) => ({
+        id: item.id,
+        label: item.name,
+        originalClass: item.name,
+        confidence: item.confidence,
+        gramsText: item.estimated_grams !== null ? String(item.estimated_grams) : '',
+        mappingStatus: item.tkpi_mapping.status,
+        tkpiName: item.tkpi_mapping.tkpi_name,
+        tkpiCode: item.tkpi_mapping.tkpi_code,
+        notes: item.tkpi_mapping.notes,
+        per100g: item.nutrition_per_100g,
       }));
 
       const avgConfidence =
-        result.detections.reduce((sum, detection) => sum + detection.confidence, 0) /
-        result.detections.length;
-      const confidenceLabel =
+        result.items.reduce((sum, item) => sum + item.confidence, 0) / result.items.length;
+      const confidence =
         avgConfidence >= 0.75 ? 'Tinggi' : avgConfidence >= 0.45 ? 'Sedang' : 'Rendah';
 
-      setAiMeta({
-        confidence: confidenceLabel,
-        rangeLabel: `${rows.length} deteksi`,
-        limitationsNote: `${result.limitations_note} Isi berat gram per item dan periksa nilai gizi sebelum menyimpan.`,
-        baselineCalories: '',
-        baselineProtein: '',
-        baselineCarbs: '',
-        baselineFat: '',
-      });
       setDetectionRows(rows);
       setAiPreviewGenerated(true);
-      syncFormFromRows(rows);
-      setAiMeta((previous) =>
-        previous
-          ? {
-              ...previous,
-              limitationsNote: `${result.limitations_note} Isi berat gram per item dan periksa nilai gizi sebelum menyimpan.`,
-              rangeLabel: `${rows.length} deteksi`,
-              confidence: confidenceLabel,
-            }
-          : previous
-      );
+      syncFormFromRows(rows, {
+        confidence,
+        rangeLabel: `${rows.length} item (${result.model})`,
+        limitationsNote: `${result.limitations_note} Estimasi—cek dan koreksi nama/gram sebelum menyimpan.`,
+      });
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Gagal menganalisis foto makanan.');
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menganalisis foto makanan. Gunakan input manual.'
+      );
     } finally {
       setAiLoading(false);
     }
   };
 
   const updateRow = (id: string, patch: Partial<DetectionReviewRow>) => {
-    const nextRows = detectionRows.map((row) => (row.id === id ? { ...row, ...patch } : row));
+    const nextRows = detectionRows.map((row) => {
+      if (row.id !== id) return row;
+      if (patch.label !== undefined) {
+        const remapped = mapFoodNameToTkpi(patch.label);
+        return {
+          ...row,
+          ...patch,
+          mappingStatus: remapped.mappingStatus,
+          tkpiName: remapped.tkpiName,
+          tkpiCode: remapped.tkpiCode,
+          notes: remapped.notes,
+          per100g: remapped.matchedFood?.per_100g ?? null,
+        };
+      }
+      return { ...row, ...patch };
+    });
     setDetectionRows(nextRows);
     syncFormFromRows(nextRows);
   };

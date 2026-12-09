@@ -1,10 +1,14 @@
 import Constants from 'expo-constants';
-import { File as ExpoFile } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { getSupabaseClient } from '@/core/auth/supabaseClient';
 
-import { FoodDetectionResponseSchema, type FoodDetectionResponse } from './foodRecognitionSchemas';
+import {
+  FoodEstimateRequestSchema,
+  FoodVisionResponseSchema,
+  type FoodVisionResponse,
+} from './foodRecognitionSchemas';
 import {
   AiChatResponseSchema,
   AiEvaluateResponseSchema,
@@ -21,44 +25,61 @@ function getSupabaseFunctionsBaseUrl(): string | null {
 }
 
 async function getSupabaseAccessToken(): Promise<string | null> {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
+  try {
+    const supabase = getSupabaseClient();
+    if (!supabase) return null;
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
 }
 
-async function postToSupabaseFunction<T>(
-  functionName: string,
-  payload: Record<string, unknown>,
-  schema: { parse: (value: unknown) => T }
-): Promise<T> {
-  const baseUrl = getSupabaseFunctionsBaseUrl();
-  const token = await getSupabaseAccessToken();
-  if (!baseUrl || !token) {
-    throw new Error('Sesi Supabase tidak tersedia. Aktifkan koneksi Supabase untuk fitur AI.');
+function normalizeAiHttpError(status: number, serverMessage?: string): Error {
+  if (status === 401 || status === 403) {
+    return new Error('Sesi autentikasi tidak valid atau kedaluwarsa. Coba muat ulang sesi.');
   }
+  if (status === 429) {
+    return new Error(serverMessage || 'Batas penggunaan analisis AI tercapai. Coba lagi nanti.');
+  }
+  if (status >= 500) {
+    return new Error(serverMessage || `Layanan AI sedang bermasalah (${status}). Coba lagi nanti.`);
+  }
+  return new Error(serverMessage || `Permintaan AI gagal (${status}).`);
+}
 
+function normalizeNetworkError(err: unknown): Error {
+  if (err instanceof Error && err.name === 'AbortError') {
+    return new Error('Permintaan AI timeout. Periksa koneksi internet dan coba lagi.');
+  }
+  if (err instanceof TypeError) {
+    return new Error('Tidak dapat terhubung ke layanan AI. Periksa koneksi internet Anda.');
+  }
+  return err instanceof Error ? err : new Error('Gagal menghubungi layanan AI.');
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  headers: Record<string, string>,
+  payload: Record<string, unknown>
+): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
+
   try {
-    const response = await fetch(`${baseUrl}/${functionName}`, {
+    const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        'x-client-info': 'fitbro-app',
-      },
+      headers,
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `AI function error (${response.status})`);
-    return schema.parse(data);
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Permintaan AI timeout. Silakan coba lagi.');
+    if (!response.ok) {
+      throw normalizeAiHttpError(response.status, data.error);
     }
-    throw err;
+    return data;
+  } catch (err) {
+    throw normalizeNetworkError(err);
   } finally {
     clearTimeout(timer);
   }
@@ -76,104 +97,86 @@ function resolveLocalApiEndpoint(): string {
   return 'http://localhost:8081/api/ai';
 }
 
+async function postToSupabaseFunction<T>(
+  functionName: string,
+  payload: Record<string, unknown>,
+  schema: { parse: (value: unknown) => T }
+): Promise<T> {
+  const baseUrl = getSupabaseFunctionsBaseUrl();
+  const token = await getSupabaseAccessToken();
+  if (!baseUrl || !token) {
+    throw new Error('Sesi Supabase tidak tersedia. Aktifkan koneksi Supabase untuk fitur AI.');
+  }
+
+  const data = await fetchJsonWithTimeout(
+    `${baseUrl}/${functionName}`,
+    {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'x-client-info': 'fitbro-app',
+    },
+    payload
+  );
+  return schema.parse(data);
+}
+
 async function postToAiProxy(payload: Record<string, unknown>): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
-
-  try {
-    const endpoint = resolveLocalApiEndpoint();
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-
-    const data = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) {
-      throw new Error(data.error ?? `AI proxy error (${response.status})`);
-    }
-    return data;
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Permintaan AI timeout. Silakan coba lagi.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJsonWithTimeout(
+    resolveLocalApiEndpoint(),
+    { 'Content-Type': 'application/json' },
+    payload
+  );
 }
 
-async function readLocalUriAsBase64(uri: string): Promise<{ base64: string; mimeType: string }> {
-  if (Platform.OS === 'web') {
-    const resp = await fetch(uri);
-    const blob = await resp.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(String(reader.result ?? ''));
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.readAsDataURL(blob);
-    });
-    const parts = dataUrl.split(',');
-    const mimeMatch = parts[0]?.match(/data:(.*?);base64/);
-    return {
-      base64: parts[1] ?? '',
-      mimeType: mimeMatch?.[1] ?? 'image/jpeg',
-    };
+async function resolveImageBase64(params: {
+  imageBase64?: string;
+  uri?: string;
+}): Promise<string> {
+  const provided = params.imageBase64?.trim();
+  if (provided) return provided;
+  if (!params.uri) {
+    throw new Error('Foto makanan tidak ditemukan untuk dianalisis.');
   }
-
-  const file = new ExpoFile(uri);
+  const file = new File(params.uri);
   const base64 = await file.base64();
-  return { base64, mimeType: 'image/jpeg' };
+  if (!base64 || base64.trim().length === 0) {
+    throw new Error('Gagal membaca data foto makanan.');
+  }
+  return base64;
 }
 
-export async function requestFoodDetection(
-  localPhotoUri: string,
-  userHint?: string
-): Promise<FoodDetectionResponse> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi. Analisis foto makanan memerlukan koneksi.');
-  }
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData.session?.access_token;
-  if (!token) {
-    throw new Error('Sesi Supabase tidak ditemukan. Coba buka ulang aplikasi.');
-  }
+export async function requestFoodVisionEstimate(params: {
+  imageBase64?: string;
+  uri?: string;
+  mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  localDate?: string;
+  userHint?: string;
+}): Promise<FoodVisionResponse> {
+  const imageBase64 = await resolveImageBase64(params);
+  const requestPayload = FoodEstimateRequestSchema.parse({
+    image_base64: imageBase64,
+    mime_type: params.mimeType ?? 'image/jpeg',
+    local_date: params.localDate,
+    user_hint: params.userHint ?? '',
+  });
 
-  const { base64, mimeType } = await readLocalUriAsBase64(localPhotoUri);
-  const url = `${process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') ?? ''}/functions/v1/ai-food-estimate`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 35_000);
+  const token = await getSupabaseAccessToken();
+  const baseUrl = getSupabaseFunctionsBaseUrl();
+  const raw =
+    token && baseUrl
+      ? await postToSupabaseFunction('ai-food-estimate', requestPayload, {
+          parse: (value: unknown) => value,
+        })
+      : await postToAiProxy({
+          action: 'food-estimate',
+          ...requestPayload,
+        });
 
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        'x-client-info': 'fitbro-app',
-      },
-      body: JSON.stringify({
-        image_base64: base64,
-        mime_type: mimeType,
-        user_hint: userHint ?? '',
-      }),
-      signal: controller.signal,
-    });
-    const data = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      throw new Error(data.error ?? `Food recognition error (${response.status})`);
-    }
-    return FoodDetectionResponseSchema.parse(data);
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Analisis makanan timeout (>35 detik). Silakan coba lagi.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
+  const validated = FoodVisionResponseSchema.safeParse(raw);
+  if (!validated.success) {
+    throw new Error('Format respons AI tidak valid. Gunakan input manual.');
   }
+  return validated.data;
 }
 
 export async function requestAiEvaluation(params: {
@@ -184,7 +187,7 @@ export async function requestAiEvaluation(params: {
 }): Promise<AiEvaluateResponse> {
   const token = await getSupabaseAccessToken();
   if (token) {
-    const data = await postToSupabaseFunction(
+    return postToSupabaseFunction(
       'ai-evaluate',
       {
         eval_type: params.evalType,
@@ -194,7 +197,6 @@ export async function requestAiEvaluation(params: {
       },
       AiEvaluateResponseSchema
     );
-    return data;
   }
   const raw = await postToAiProxy({ action: 'evaluate', ...params });
   return AiEvaluateResponseSchema.parse(raw);
