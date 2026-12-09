@@ -5,6 +5,12 @@ import {
   GEMINI_LITE_FALLBACK_CHAIN,
 } from '@/services/ai/geminiFallback';
 import {
+  FOOD_VISION_RESPONSE_SCHEMA,
+  FOOD_VISION_SYSTEM_INSTRUCTION,
+  FoodEstimateRequestSchema,
+  normalizeFoodVisionRaw,
+} from '@/services/ai/foodRecognitionSchemas';
+import {
   AiChatResponseSchema,
   AiEvaluateResponseSchema,
 } from '@/services/ai/schemas';
@@ -70,13 +76,35 @@ export async function POST(request: Request): Promise<Response> {
     const action = body.action;
 
     if (action === 'food-estimate') {
-      return Response.json(
-        {
-          error:
-            'Endpoint food-estimate lokal lama dinonaktifkan. Gunakan Supabase Edge Function ai-food-estimate (YOLO) untuk food recognition.',
-        },
-        { status: 410 }
-      );
+      const parsedReq = FoodEstimateRequestSchema.safeParse(body);
+      if (!parsedReq.success) {
+        return Response.json(
+          { error: 'Payload foto tidak valid.', details: parsedReq.error.flatten() },
+          { status: 400 }
+        );
+      }
+
+      const hintText = parsedReq.data.user_hint?.trim()
+        ? `Petunjuk tambahan user: ${parsedReq.data.user_hint.trim()}`
+        : 'Identifikasi makanan dan estimasi gram porsi dari foto ini.';
+
+      const { raw, modelUsed } = await callGeminiJsonWithFallback({
+        apiKey,
+        models: GEMINI_FLASH_FALLBACK_CHAIN,
+        systemInstruction: FOOD_VISION_SYSTEM_INSTRUCTION,
+        parts: [
+          {
+            inline_data: {
+              mime_type: parsedReq.data.mime_type,
+              data: parsedReq.data.image_base64,
+            },
+          },
+          { text: hintText },
+        ],
+        responseSchema: FOOD_VISION_RESPONSE_SCHEMA,
+      });
+
+      return Response.json(normalizeFoodVisionRaw(raw, formatModelDisplayName(modelUsed)));
     }
 
     if (action === 'evaluate') {

@@ -1,39 +1,49 @@
-import { z } from "npm:zod@3.23.8";
-
 import { requireUser } from "../_shared/auth.ts";
 import {
   FoodEstimateRequestSchema,
-  FoodEstimateResponseSchema,
-  YoloInferResponseSchema,
+  FoodVisionResponseSchema,
 } from "../_shared/food_estimate_contract.ts";
+import { callGeminiJson, FLASH_FALLBACK } from "../_shared/gemini.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/http.ts";
 import {
   checkRateLimit,
   FOOD_ESTIMATE_RATE_LIMIT,
   RateLimitError,
 } from "../_shared/rateLimit.ts";
-import {
-  buildLimitationsNote,
-  getTkpiFoodForClass,
-  mapClassToTkpi,
-} from "../_shared/tkpiMapping.ts";
+
+const FOOD_VISION_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    items: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          confidence: { type: "NUMBER" },
+          estimated_grams: { type: "NUMBER", nullable: true },
+          notes: { type: "STRING", nullable: true },
+        },
+        required: ["name", "confidence", "estimated_grams"],
+      },
+    },
+    limitations_note: { type: "STRING" },
+  },
+  required: ["items", "limitations_note"],
+};
+
+const FOOD_VISION_SYSTEM_INSTRUCTION =
+  "Kamu adalah asisten pengenalan makanan FitBro (bahasa Indonesia). " +
+  "Tugasmu HANYA mengidentifikasi makanan/minuman yang terlihat pada foto. " +
+  "ATURAN KETAT: " +
+  "(1) Kembalikan nama makanan umum Indonesia yang ringkas (mis. Ayam Goreng, Rendang Sapi, Nasi Putih, Tempe Goreng, Capcay, Pempek, Telur Dadar); " +
+  "(2) Berikan confidence 0 sampai 1 dan estimated_grams (perkiraan berat porsi dalam gram atau null jika tidak yakin); " +
+  "(3) Jika foto buram, gelap, atau bukan makanan, kembalikan items: [] dan jelaskan di limitations_note; " +
+  "(4) DILARANG mengarang atau menyertakan angka kalori atau makronutrisi; nutrisi final dihitung deterministik dari TKPI lokal.";
 
 function getEnv(name: string): string | undefined {
   const value = Deno.env.get(name)?.trim();
   return value ? value : undefined;
-}
-
-function toBase64Bytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const buffer = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(buffer).set(bytes);
-  return buffer;
 }
 
 async function getErrorMessage(error: unknown): Promise<string> {
@@ -42,6 +52,41 @@ async function getErrorMessage(error: unknown): Promise<string> {
     if (typeof data?.error === "string") return data.error;
   }
   return "Unauthorized";
+}
+
+function normalizeVisionRaw(raw: unknown, modelUsed: string) {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const rawItems = Array.isArray(obj.items) ? obj.items : [];
+  const items = rawItems
+    .map((entry) => {
+      const item = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : {};
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      if (!name) return null;
+      const rawConf = typeof item.confidence === "number" && Number.isFinite(item.confidence)
+        ? item.confidence
+        : 0.5;
+      const confidence = Math.min(1, Math.max(0, rawConf));
+      const rawGrams = typeof item.estimated_grams === "number" && Number.isFinite(item.estimated_grams)
+        ? item.estimated_grams
+        : null;
+      const estimated_grams = rawGrams !== null && rawGrams > 0 ? Math.round(rawGrams) : null;
+      const notes = typeof item.notes === "string" && item.notes.trim().length > 0
+        ? item.notes.trim()
+        : null;
+      return { name, confidence, estimated_grams, notes };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  const limitations_note =
+    typeof obj.limitations_note === "string" && obj.limitations_note.trim().length > 0
+      ? obj.limitations_note.trim()
+      : "Hasil identifikasi dan estimasi porsi dari Gemini Vision bersifat perkiraan. Periksa dan konfirmasi berat gram sebelum menyimpan.";
+
+  return {
+    items,
+    limitations_note,
+    model: modelUsed,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -60,10 +105,9 @@ Deno.serve(async (req) => {
     return errorResponse(await getErrorMessage(error), status);
   }
 
-  const fastApiUrl = getEnv("FASTAPI_FOOD_URL");
-  const fastApiSecret = getEnv("FASTAPI_FOOD_SECRET");
-  if (!fastApiUrl || !fastApiSecret) {
-    return errorResponse("Food recognition service is not configured", 503);
+  const apiKey = getEnv("GEMINI_API_KEY");
+  if (!apiKey) {
+    return errorResponse("GEMINI_API_KEY is not configured", 503);
   }
 
   try {
@@ -94,82 +138,41 @@ Deno.serve(async (req) => {
     });
   }
 
-  const imageBytes = toBase64Bytes(parsed.data.image_base64);
-  const form = new FormData();
-  form.append(
-    "image",
-    new Blob([toArrayBuffer(imageBytes)], { type: parsed.data.mime_type }),
-    `meal.${parsed.data.mime_type.split("/")[1] ?? "jpg"}`
-  );
-  form.append("user_hint", parsed.data.user_hint ?? "");
+  const hintText = parsed.data.user_hint?.trim()
+    ? `Petunjuk tambahan user: ${parsed.data.user_hint.trim()}`
+    : "Identifikasi makanan dan estimasi gram porsi dari foto ini.";
 
-  let upstream: Response;
   try {
-    upstream = await fetch(`${fastApiUrl.replace(/\/$/, "")}/v1/infer`, {
-      method: "POST",
-      headers: { "X-Internal-Secret": fastApiSecret },
-      body: form,
+    const { raw, modelUsed } = await callGeminiJson({
+      apiKey,
+      models: FLASH_FALLBACK,
+      systemInstruction: FOOD_VISION_SYSTEM_INSTRUCTION,
+      parts: [
+        {
+          inline_data: {
+            mime_type: parsed.data.mime_type,
+            data: parsed.data.image_base64,
+          },
+        },
+        { text: hintText },
+      ],
+      responseSchema: FOOD_VISION_RESPONSE_SCHEMA,
+      temperature: 0.2,
     });
-  } catch {
-    return errorResponse("Food recognition service unavailable", 502);
+
+    const normalized = normalizeVisionRaw(raw, modelUsed);
+    const validated = FoodVisionResponseSchema.safeParse(normalized);
+    if (!validated.success) {
+      return errorResponse("Invalid AI vision response payload", 502, {
+        details: validated.error.flatten(),
+      });
+    }
+
+    return jsonResponse(validated.data, 200);
+  } catch (err) {
+    return errorResponse(
+      err instanceof Error ? err.message : "Gemini Vision food recognition failed",
+      502
+    );
   }
-
-  const upstreamJson = (await upstream.json().catch(() => null)) as {
-    detail?: unknown;
-    error?: unknown;
-  } | null;
-  if (!upstream.ok) {
-    const detail =
-      typeof upstreamJson?.detail === "string"
-        ? upstreamJson.detail
-        : typeof upstreamJson?.error === "string"
-          ? upstreamJson.error
-          : "Inference failed";
-    const status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
-    return errorResponse(detail, status);
-  }
-
-  const yolo = YoloInferResponseSchema.safeParse(upstreamJson);
-  if (!yolo.success) {
-    return errorResponse("Invalid inference response", 502, {
-      details: yolo.error.flatten(),
-    });
-  }
-
-  const detections = yolo.data.detections.map((detection, index) => {
-    const mapping = mapClassToTkpi(detection.class_name);
-    const food = getTkpiFoodForClass(detection.class_name);
-    return {
-      detection_id: `det-${index + 1}`,
-      class_name: detection.class_name,
-      confidence: detection.confidence,
-      bbox: detection.bbox,
-      tkpi_mapping: mapping,
-      nutrition_per_100g: food?.per_100g ?? null,
-      portion_note:
-        "Berat gram harus diisi dan dikonfirmasi pengguna. Bbox bukan ukuran porsi.",
-    };
-  });
-
-  const payload = {
-    success: true as const,
-    detections,
-    limitations_note: buildLimitationsNote(
-      yolo.data.detections,
-      yolo.data.limitations_note
-    ),
-    model: {
-      repo_id: yolo.data.model.repo_id,
-      class_count: yolo.data.model.class_count,
-    },
-  };
-
-  const validated = FoodEstimateResponseSchema.safeParse(payload);
-  if (!validated.success) {
-    return errorResponse("Invalid response payload", 500, {
-      details: validated.error.flatten(),
-    });
-  }
-
-  return jsonResponse(validated.data, 200);
 });
