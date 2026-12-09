@@ -16,8 +16,20 @@ export class RateLimitError extends Error {
   }
 }
 
+const MAX_BUCKETS_BEFORE_PRUNE = 500;
+
+function pruneExpiredBuckets(now: number): void {
+  if (buckets.size <= MAX_BUCKETS_BEFORE_PRUNE) return;
+  for (const [k, b] of buckets.entries()) {
+    if (b.resetAt <= now) {
+      buckets.delete(k);
+    }
+  }
+}
+
 export function checkRateLimit(userId: string, action: string, rule: RateLimitRule): void {
   const now = Date.now();
+  pruneExpiredBuckets(now);
   const key = `${userId}:${action}`;
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
