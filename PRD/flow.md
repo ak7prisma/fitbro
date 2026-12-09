@@ -56,32 +56,22 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
 
 ---
 
-## 4. Nutrition Tracker & Food Photo Recognition (YOLO + TKPI)
+## 4. Nutrition Tracker & Food Photo Recognition (Gemini Vision + TKPI)
 
-### A. Input Manual & Hidrasi
-1. User memilih kategori makan (sarapan, makan siang, makan malam, cemilan, minuman).
-2. Input item makanan menggunakan form validasi Zod (nama, porsi, kalori, makronutrisi).
-3. Quick-add hidrasi dengan chip tombol shadcn (+250 ml / +500 ml air).
-4. Total kalori, protein, karbohidrat, dan lemak dihitung seketika oleh deterministic pure function (bukan AI).
+### A. Input Manual
+1. Pilih jenis sesi: *Breakfast, Lunch, Dinner, Snack, Drink*.
+2. Isi nama makanan dan porsi (gram).
+3. Sistem menghitung nutrisi secara deterministik dari data TKPI lokal: `nutrisi = (gram/100) * nilai_per_100g_TKPI` (tanpa AI). Nilai kosong = `NULL`.
 
-### B. Input via Foto Makanan (Opt-In YOLO Server-Side)
-1. User mengambil atau memilih foto (`Expo ImagePicker`).
-2. Foto dikompresi ke JPEG maks 1024px (`Expo ImageManipulator`) dan disimpan di direktori lokal (`Expo FileSystem`).
-3. **Pratinjau Foto & Opsi Eksplisit**:
-   - Foto **tidak langsung dikirim** ke server.
-   - User memilih aksi eksplisit: **"Analisis Foto Makanan"** atau **"Simpan Foto Saja (Input Manual)"**.
-4. **Alur Analisis (Jika Dipilih)**:
-   - **Offline**: set `ai_status = 'pending_online'` dan tampilkan info bahwa analisis dilanjutkan saat online.
-   - **Online**: loading state → kirim gambar ke Edge Function `ai-food-estimate` (JWT) → Edge Function mem-proxy ke FastAPI YOLO service (`ml/food_recognition/`) → YOLO mengembalikan `class_name`, `confidence`, `bbox`.
-   - Edge Function memetakan class ke TKPI 2017 (status `exact|approximate|unmapped`) dan mengembalikan JSON tervalidasi.
-5. **Review & Koreksi User (Wajib)**:
-   - Tampilkan hasil deteksi sebagai daftar item: label makanan, confidence, bbox (overlay jika tersedia), status mapping TKPI.
-   - User dapat: mengoreksi label, menghapus deteksi salah, menambah makanan manual, dan memasukkan/mengedit berat (gram).
-   - Nutrisi dihitung deterministik: `nutrient_amount = (confirmed_weight_g / 100) * nutrient_per_100g`.
-   - Jika berat/mapping belum pasti, tampilkan label **"Estimasi — periksa dan sesuaikan"** (bukan nilai pasti).
-   - Tombol **"Simpan ke Log"** menyimpan item terkonfirmasi ke SQLite lokal; foto masuk antrean upload Supabase Storage.
-
----
+### B. Input via Foto Makanan (Opt-In, Gemini Vision)
+1. **Akses**: Pengguna menekan tombol "Tambah dari Foto" (ikon `Camera` Lucide) pada halaman Nutrition.
+2. **Pilihan Sumber**: Sistem menampilkan opsi "Ambil Foto" atau "Pilih dari Galeri".
+3. **Pemrosesan Lokal (Wajib)**: Foto dikompres (maks lebar 1024px, JPEG ~75%) dan disimpan ke direktori lokal app sebelum dianalisis.
+4. **Opt-In & Kebutuhan Internet**: Saat user menekan "Analisis Foto", tampilkan loading + peringatan bahwa foto akan dikirim ke server/Gemini untuk analisis (hanya saat aksi ini). Jika offline, tampilkan error ramah dan arahkan ke input manual (tanpa mengirim foto).
+5. **Analisis Gemini Vision (Server-side)**: Client mengirim foto (base64) ke Edge Function `ai-food-estimate` (JWT + rate limit). Gemini Vision mengembalikan JSON tervalidasi Zod berisi kandidat makanan: `name`, `confidence` (0-1), `estimated_grams` (estimasi, boleh null), `notes` + `limitations_note`. Gemini **tidak** menghitung nutrisi final.
+6. **Mapping TKPI & Hitung Nutrisi (Deterministik, Client)**: Tiap item dicocokkan ke TKPI lokal (`tkpi.json` / `mapToTkpi`) dengan status `exact|approximate|unmapped`, lalu nutrisi dihitung dari gram (rumus per 100g). Item unmapped tetap bisa dilanjutkan manual.
+7. **Review & Koreksi (Human-in-the-Loop, Wajib)**: Tampilkan daftar deteksi + confidence + estimasi gram. User wajib bisa: ubah nama, ubah gram, hapus/tambah item, memilih manual bila unmapped. Tampilkan label "Estimasi AI — cek sebelum simpan".
+8. **Simpan Final**: Setelah user konfirmasi, simpan `meal_items` dengan nilai nutrisi final hasil hitung (deterministik) + metadata sumber AI/koreksi user. Foto disimpan lokal dan diunggah ke Supabase Storage saat online (best-effort, terpisah dari analisis).
 
 ## 5. Gym Workout Logging & Schedule Management
 
@@ -107,7 +97,7 @@ Dokumen ini mendefinisikan alur utama pengguna dan sistem pada **GYM EVAL**, int
 
 ## 6. Evaluasi Berkala AI & AI Chat (Google Gemini + Human-in-the-Loop)
 
-Evaluasi dan chat non-food dikirim ke Supabase Edge Functions yang memanggil model **Google Gemini** (food recognition sudah menggunakan YOLO di `ml/food_recognition/` dan tidak memakai Gemini Vision):
+Evaluasi, chat, dan food recognition (foto) dikirim ke Supabase Edge Functions yang memanggil model **Google Gemini**. Khusus food, Gemini Vision hanya mengenali makanan (estimasi) dan nutrisi final tetap dihitung deterministik dari TKPI lokal:
 
 ### A. Daily Evaluation (Gemini 2.5 Flash)
 - Dijalankan on-demand dari tab AI.

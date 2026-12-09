@@ -58,7 +58,7 @@ Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before dec
 ## 6. Scope Proyek (v1 — Android Single-User)
 
 - **Target utama**: Aplikasi Android untuk satu pengguna aktif tanpa layar login yang terlihat (menggunakan sesi anonim Supabase Auth di latar belakang).
-- **Modul inti**: Body Metrics, Nutrition (+ AI Food Photo Estimation via Google Gemini), Gym Workout & Schedule, Posture, Recovery, Deterministic Analytics & Progressive Overload Engine, dan AI Fitness Assistant (Daily, Weekly, Biweekly, Workout Recommendation, AI Chat).
+- **Modul inti**: Body Metrics, Nutrition (+ Food Photo Recognition via Gemini Vision, nutrisi final dihitung deterministik dari TKPI), Gym Workout & Schedule, Posture, Recovery, Deterministic Analytics & Progressive Overload Engine, dan AI Fitness Assistant (Daily, Weekly, Biweekly, Workout Recommendation, AI Chat).
 - **Out of scope v1 (JANGAN dibangun kecuali diminta eksplisit)**: Halaman login/register penuh, fitur sosial/komunitas publik, integrasi wearable/smartwatch, analisis video real-time, diagnosis medis.
 
 ## 7. Tech Stack & Hard Constraints
@@ -77,7 +77,8 @@ Run lint (`npx expo lint`), typecheck (`npx tsc --noEmit`), and tests before dec
 | Offline Sync | **PowerSync** (`@powersync/react-native` + `@op-engineering/op-sqlite`) | Semua baca/tulis data aplikasi di client **wajib** lewat PowerSync SQLite local DB, bukan query langsung ke Supabase DB. |
 | File Storage | **Supabase Storage** + Expo FileSystem | Foto makanan disimpan terkompresi di lokal terlebih dahulu, lalu disinkronkan via upload queue terpisah ke bucket `food-photos`. |
 | Backend & Serverless | **Supabase Edge Functions** (Deno/TypeScript) | Backend proxy untuk AI, rate limiting, dan validasi server-side. **Dilarang keras** menaruh API key LLM di client. |
-| AI Model | **Google Gemini** (non-food) + **YOLOv8n Indonesian Food Detection v1** (food vision) | Gemini 2.5 Flash untuk evaluasi harian/mingguan dan Gemini 2.5 Pro untuk analisis 14 hari/AI chat via `@google/genai` di Edge Functions. Food recognition wajib memakai model pretrained YOLOv8n Indonesian Food Detection v1 di microservice Python terpisah; Gemini Vision dilarang untuk food recognition pada v1. |
+| AI Model | **Google Gemini** (Vision + non-food) | Gemini 2.5 Flash (Vision) untuk food photo recognition (identifikasi + estimasi porsi, butuh internet, opt-in) dan evaluasi harian/mingguan; Gemini 2.5 Pro untuk analisis 14 hari/AI chat via `@google/genai` di Edge Functions. Nutrisi final makanan **tetap dihitung deterministik** dari TKPI lokal + gram yang dikonfirmasi user (Gemini bukan sumber kebenaran nutrisi). |
+| Food Vision | **Gemini Vision via Edge Function / proxy server-side** | Foto dikirim hanya saat user menekan analisis (opt-in). API key Gemini hanya di server/env, bukan di bundle Expo. Hasil vision (nama/confidence/estimasi gram) divalidasi Zod lalu dipetakan ke TKPI lokal. |
 | Media | Expo ImagePicker, Expo ImageManipulator, Expo FileSystem | Kompres foto sebelum simpan/kirim (maks lebar 1024px, JPEG 75%). |
 | Visualisasi | Victory Native / React Native SVG | Untuk grafik tren berat, nutrisi, volume otot, beban, repetisi, dan RPE. |
 | Notifikasi | Expo Notifications | Pengingat gym, log harian, dan review mingguan/dua mingguan. |
@@ -146,29 +147,29 @@ Aturan batas layer:
    - Sistem **wajib** menghitung total kalori, total set, total repetisi, volume otot, rata-rata RPE, durasi tidur, dan nutrisi akhir makanan dari data terkonfirmasi.
    - Nutrisi makanan dihitung deterministik: `nutrient_amount = (confirmed_weight_g / 100) * nutrient_per_100g` dari data TKPI tervalidasi.
    - AI hanya menafsirkan/meringkas metrik yang sudah diagregasi; model vision hanya mendeteksi objek makanan (label, confidence, bbox), bukan sumber kebenaran nutrisi.
-2. **Food Recognition V1 (YOLO, bukan Gemini Vision)**:
-   - Gunakan pretrained **YOLOv8n Indonesian Food Detection v1** (`wuriyanto/yolo8-indonesian-food-detection-v1`) sebagai model tetap; **tanpa training/fine-tuning**.
-   - Jalankan inference server-side di microservice Python terpisah `ml/food_recognition/` (FastAPI + Ultralytics). Python runtime **tidak** masuk ke app Expo dan **tidak** masuk ke Supabase Edge Functions.
-   - Alur wajib: Expo App → Supabase Edge Function `ai-food-estimate` (JWT, validasi, rate limit) → FastAPI YOLO service (HTTPS + secret internal) → Edge Function → App.
-   - Endpoint publik tetap `POST /functions/v1/ai-food-estimate`. FastAPI bertanggung jawab atas load model sekali saat startup, preprocessing, inferensi, bbox, class, confidence.
-   - **Dilarang** memakai Gemini Vision / cloud vision lain untuk food recognition v1. Gemini hanya untuk fitur non-food (evaluate/chat/recommendation).
+2. **Food Recognition (Gemini Vision + TKPI deterministik)**:
+   - Gunakan **Gemini Vision** via Edge Function `ai-food-estimate` (atau proxy dev lokal) untuk mengenali makanan dari foto: `name`, `confidence`, `estimated_grams` (estimasi), `notes`.
+   - Alur wajib: user pilih foto → kompres/simpan lokal → (opt-in, butuh internet) kirim ke backend Gemini Vision → JSON tervalidasi Zod → mapping nama ke TKPI lokal → hitung nutrisi deterministik (`gram/100 * nutrient_per_100g_TKPI`) → user review/koreksi gram & nama → simpan.
+   - **Dilarang** menganggap output Gemini sebagai nutrisi final. Nutrisi final selalu dihitung dari TKPI lokal + gram yang dikonfirmasi user. Item unmapped wajib bisa diisi manual.
 3. **TKPI & Mapping**:
    - Gunakan TKPI 2017 (Kemenkes RI, referensi https://repository.kemkes.go.id/book/777) sebagai sumber nutrisi. Simpan hasil tervalidasi di `src/features/nutrition/data/tkpi.json` (v1) dengan metadata source/version/code/units/mapping status.
-   - Mapping class YOLO → TKPI berstatus `exact`, `approximate`, atau `unmapped`. Jangan memaksakan mapping; jangan mengarang nilai nutrisi.
+   - Mapping nama makanan (hasil Gemini) → TKPI berstatus `exact`, `approximate`, atau `unmapped`. Jangan memaksakan mapping; jangan mengarang nilai nutrisi.
 4. **Opt-In Foto Makanan & Koreksi User**:
-   - Memilih/mengambil foto **tidak boleh** otomatis mengirim foto. Pengiriman hanya saat user menekan aksi analisis eksplisit.
-   - Hasil deteksi wajib bisa dikoreksi: edit label, hapus deteksi salah, tambah manual, input/edit berat gram. Jangan klaim berat akurat dari bounding box.
-   - Tampilkan hasil sebagai estimasi bila berat/mapping belum pasti; user konfirmasi sebelum simpan.
+   - Memilih/mengambil foto **tidak boleh** otomatis mengirim foto. Pengiriman ke Gemini hanya saat user menekan aksi analisis eksplisit (opt-in, butuh internet).
+   - Hasil deteksi wajib bisa dikoreksi: edit nama/label, hapus item salah, tambah manual, input/edit berat gram. Jangan klaim berat/nutrisi akurat otomatis.
+   - Tampilkan hasil sebagai estimasi; user konfirmasi sebelum simpan.
 5. **Structured Output Wajib**:
-   - Endpoint `ai-food-estimate`, `ai-evaluate`, `ai-workout-recommend`, dan `ai-chat` wajib mengembalikan JSON terstruktur yang divalidasi Zod di Edge Function dan di client. Respons food recognition harus menyertakan `detections[]` (class_name, confidence, bbox) + status mapping/nutrisi yang relevan.
+   - Endpoint `ai-food-estimate`, `ai-evaluate`, `ai-workout-recommend`, dan `ai-chat` wajib mengembalikan JSON terstruktur yang divalidasi Zod di Edge Function dan di client.
+   - Respons Gemini Vision (food) hanya berisi identifikasi/estimasi (nama, confidence, estimasi gram, catatan); nutrisi final dihitung di client dari TKPI.
 6. **Human-in-the-Loop untuk Jadwal**:
    - AI boleh mengusulkan perubahan jadwal latihan/program (`suggested_action_json`), tetapi aplikasi **tidak boleh** mengubah tabel `workout_schedules` tanpa konfirmasi eksplisit pengguna.
 7. **Anti-Halusinasi & Transparansi**:
-   - Gemini (fitur non-food) hanya merujuk data payload, menyatakan keterbatasan bila data kurang, dan dilarang mengarang angka.
-   - Food recognition harus menampilkan confidence/keterbatasan; class di luar model harus masuk jalur manual/unmapped.
+   - Gemini hanya merujuk data payload (non-food) dan menyatakan keterbatasan bila data kurang; dilarang mengarang angka nutrisi/medis.
+   - Food recognition harus menampilkan confidence/keterbatasan; hasil adalah estimasi dan item unmapped/tidak yakin masuk jalur manual.
 8. **Keamanan Endpoint**:
    - Semua Edge Function wajib memverifikasi `Authorization: Bearer <supabase_jwt>` dan menerapkan rate limit per `user_id`.
-   - Secret internal FastAPI disimpan di environment Edge Function/server, bukan di app Expo. Gunakan HTTPS.
+   - `GEMINI_API_KEY` hanya di server (Supabase Secrets / env server/proxy lokal), tidak pernah di bundle Expo. Gunakan HTTPS.
+   - Foto dikirim ke Gemini hanya saat aksi analisis eksplisit (opt-in); tangani error/timeout/rate-limit dengan aman.
    - Tidak ada diagnosis medis; disclaimer non-medis ringan untuk respons AI terkait keluhan nyeri/cedera.
 
 ## 11. Aturan UI & Desain Sistem (Mengacu pada `prd/design.md`)
