@@ -1,11 +1,11 @@
-﻿{
+{
   "source": {
     "name": "Tabel Komposisi Pangan Indonesia (TKPI) 2017",
     "publisher": "Kementerian Kesehatan RI, Direktorat Jenderal Kesehatan Masyarakat, Direktorat Gizi Masyarakat",
     "year": 2017,
     "reference_url": "https://repository.kemkes.go.id/book/777",
     "extraction_source_url": "https://repository.stikespersadanabire.ac.id/assets/upload/files/docs_1634523137.pdf",
-    "notes": "Subset for YOLO Indonesian food classes. Values are per 100 g BDD as listed in TKPI 2017. Some YOLO classes have no exact TKPI dish name; those are marked approximate or unmapped and must not be presented as exact nutrition."
+    "notes": "Subset for Indonesian food recognition classes. Values are per 100 g BDD as listed in TKPI 2017. Some food classes have no exact TKPI dish name; those are marked approximate or unmapped and must not be presented as exact nutrition."
   },
   "foods": [
     {
