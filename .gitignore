@@ -34,19 +34,6 @@ yarn-error.*
 .env
 .env*.local
 
-# Python / ML food recognition
-ml/food_recognition/.venv/
-ml/food_recognition/.env
-ml/food_recognition/__pycache__/
-ml/food_recognition/**/__pycache__/
-ml/food_recognition/models/*.pt
-ml/food_recognition/models/*.onnx
-ml/food_recognition/models/*.engine
-ml/food_recognition/test-results/
-ml/food_recognition/test-images/*
-!ml/food_recognition/test-images/.gitkeep
-ml/food_recognition/downloads/
-
 # typescript
 *.tsbuildinfo
 
