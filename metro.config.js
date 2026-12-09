@@ -1,8 +1,14 @@
 const path = require('path');
+
+const projectRoot = __dirname;
+if (process.cwd() !== projectRoot) {
+  process.chdir(projectRoot);
+}
+
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 
-const config = getDefaultConfig(__dirname);
+const config = getDefaultConfig(projectRoot);
 
 config.resolver.assetExts = [...(config.resolver.assetExts || []), 'wasm'];
 config.resolver.sourceExts = (config.resolver.sourceExts || []).filter((ext) => ext !== 'wasm');
@@ -10,7 +16,10 @@ config.resolver.unstable_enablePackageExports = true;
 // Prefer RN/browser builds over package "node" exports (op-sqlite's node entry imports better-sqlite3).
 config.resolver.unstable_conditionNames = ['react-native', 'browser', 'require', 'import', 'default'];
 
-const finalConfig = withNativeWind(config, { input: './src/global.css' });
+const finalConfig = withNativeWind(config, {
+  input: path.resolve(projectRoot, 'src/global.css'),
+  configPath: path.resolve(projectRoot, 'tailwind.config.js'),
+});
 const previousResolveRequest = finalConfig.resolver.resolveRequest;
 const betterSqliteShim = path.resolve(__dirname, 'src/shims/better-sqlite3.js');
 

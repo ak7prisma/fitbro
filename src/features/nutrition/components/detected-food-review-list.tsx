@@ -55,7 +55,7 @@ export function DetectedFoodReviewList({
       <View className="mb-4 rounded-xl border border-dashed border-border bg-secondary/30 p-4">
         <Text className="text-xs text-foreground">Belum ada hasil deteksi untuk diperiksa.</Text>
         <Text className="mt-1 text-2xs text-muted-foreground">
-          Ambil foto lalu tekan Deteksi Makanan, atau tambahkan makanan manual.
+          Ambil foto lalu tekan Analisis dengan Gemini, atau tambahkan makanan manual.
         </Text>
         {!isReadOnly ? (
           <Button
@@ -73,7 +73,7 @@ export function DetectedFoodReviewList({
   return (
     <View className="mb-4 gap-3">
       <Text className="text-xs font-semibold text-foreground">
-        Periksa hasil deteksi dan berat gram
+        Estimasi — periksa dan koreksi sebelum simpan
       </Text>
 
       {rows.map((row, index) => {
@@ -132,8 +132,14 @@ export function DetectedFoodReviewList({
             </View>
 
             <Text className="mt-2 text-2xs text-muted-foreground">
-              Keyakinan deteksi: {Math.round(row.confidence * 100)}% . {row.notes ?? ''}
+              Keyakinan: {Math.round(row.confidence * 100)}%
+              {row.notes ? ` · ${row.notes}` : ''}
             </Text>
+            {row.mappingStatus === 'unmapped' ? (
+              <Text className="mt-1 text-2xs text-amber-300">
+                Belum ter-mapping di TKPI — isi atau sesuaikan nilai gizi manual di bawah.
+              </Text>
+            ) : null}
           </View>
         );
       })}

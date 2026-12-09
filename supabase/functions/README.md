@@ -1,25 +1,23 @@
-﻿# Supabase Edge Functions (GYM EVAL)
+# Supabase Edge Functions
 
 ## ai-food-estimate
 
-Public endpoint (client): `POST /functions/v1/ai-food-estimate`
+Food recognition menggunakan **Gemini Vision** (server-side) via Edge Function ini (atau proxy dev lokal `src/app/api/ai+api.ts` action `food-estimate`).
 
 Behavior:
-- Requires Supabase JWT (`Authorization: Bearer <token>`)
-- Rate limit: 20 requests/day per user (in-memory per function instance; replace with DB-backed limiter for production hardening)
-- Forwards image to FastAPI YOLO service (`POST {FASTAPI_FOOD_URL}/v1/infer`)
-- Returns Zod-validated structured detections + TKPI mapping status (no nutrient hallucination)
+- Validates bearer JWT (`verify_jwt = true`)
+- Applies per-user in-memory rate limit
+- Accepts compressed food image (base64) + mime type (opt-in from client)
+- Calls Gemini Vision (`@google/genai`) with strict JSON schema
+- Validates response with Zod and returns safe JSON: detected items (`name`, `confidence`, `estimated_grams`, `notes`) + `limitations_note`
+- **Does not compute final nutrition**; client maps names to local TKPI and calculates nutrition deterministically from user-confirmed grams
 
-Required secrets/env (Supabase function secrets):
+Required secrets/env:
+- `GEMINI_API_KEY` (or `GOOGLE_AI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY`)
 - `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (optional now, needed for DB-backed rate limit)
-- `FASTAPI_FOOD_URL` (e.g. `https://your-fastapi-host`)
-- `FASTAPI_FOOD_SECRET` (must match FastAPI `INTERNAL_SERVICE_SECRET`)
+- `SUPABASE_ANON_KEY` (or fallback key for JWT validation)
 
-FastAPI (separate service) env:
-- `INTERNAL_SERVICE_SECRET`
-
-Notes:
-- Gemini Vision is not used for food recognition.
-- Nutrition must be calculated deterministically from validated TKPI + confirmed grams (Phase 4/next integration step).
+Deploy:
+```bash
+supabase functions deploy ai-food-estimate
+```
