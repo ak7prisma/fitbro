@@ -7,7 +7,7 @@ export default function AiHubScreen() {
   return (
     <KeyboardAvoidingView
       className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <AiHubContent
         variant="screen"
         onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}

@@ -40,7 +40,7 @@ export function BottomSheetModal({
   maxHeight = '90%',
   height,
   headerRight,
-  keyboardAvoiding = false,
+  keyboardAvoiding = true,
   surface = 'background',
   className,
   children,
@@ -103,8 +103,10 @@ export function BottomSheetModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      {keyboardAvoiding && Platform.OS === 'ios' ? (
-        <KeyboardAvoidingView behavior="padding" className="flex-1">
+      {keyboardAvoiding ? (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1">
           {sheetBody}
         </KeyboardAvoidingView>
       ) : (
