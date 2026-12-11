@@ -29,7 +29,8 @@ export function createSettingsSlice({ set, get, runCloudSync }: SliceContext): S
         patch.weekStartDay !== undefined ||
         patch.weightKg !== undefined ||
         patch.heightCm !== undefined ||
-        patch.ageYears !== undefined
+        patch.ageYears !== undefined ||
+        patch.avatarPath !== undefined
       ) {
         const { profile, targets } = get();
         runCloudSync(() => syncProfileTargetsToCloud(profile, targets), {

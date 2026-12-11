@@ -13,6 +13,7 @@ export type SettingsProfile = {
   weightKg: number | null;
   heightCm: number | null;
   ageYears: number | null;
+  avatarPath: string | null;
 };
 
 export type InfoModalTopic = 'about' | 'privacy' | 'terms';
@@ -23,6 +24,7 @@ export const INITIAL_SETTINGS_PROFILE: SettingsProfile = {
   weightKg: null,
   heightCm: null,
   ageYears: null,
+  avatarPath: null,
 };
 
 export const INITIAL_NOTIFICATIONS: NotificationPreferences = {

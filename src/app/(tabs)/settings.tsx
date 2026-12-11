@@ -1,4 +1,5 @@
 import { Paths, File as ExpoFile } from 'expo-file-system';
+import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import {
   Bell,
@@ -35,6 +36,11 @@ import {
   UnitsModal,
 } from '@/features/settings/components/settings-modals';
 import { SettingsSkeleton } from '@/features/settings/components/settings-skeleton';
+import { useProfileAvatarUrl } from '@/features/settings/hooks/use-profile-avatar-url';
+import {
+  pickAndCompressAvatar,
+  uploadProfileAvatar,
+} from '@/features/settings/services/profileAvatar';
 import type { InfoModalTopic, WeekStartDay, WeightUnit } from '@/features/settings/settings.types';
 import { Tone } from '@/theme/tokens';
 
@@ -66,6 +72,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const hydrated = useStoreHydrated();
   const profile = useFitBroStore((s) => s.profile);
+  const cloudUserId = useFitBroStore((s) => s.cloudUserId);
   const targets = useFitBroStore((s) => s.targets);
   const notifications = useFitBroStore((s) => s.notifications);
   const mealItems = useFitBroStore((s) => s.mealItems);
@@ -77,6 +84,8 @@ export default function SettingsScreen() {
   const restoreBackupJson = useFitBroStore((s) => s.restoreBackupJson);
   const signOutAccount = useFitBroStore((s) => s.signOutAccount);
 
+  const [avatarPreviewUri, setAvatarPreviewUri] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isAccountInfoOpen, setIsAccountInfoOpen] = useState(false);
   const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
@@ -91,6 +100,42 @@ export default function SettingsScreen() {
     () => Object.values(notifications).filter(Boolean).length,
     [notifications]
   );
+
+  const remoteAvatarUrl = useProfileAvatarUrl(profile.avatarPath);
+  const avatarUri = avatarPreviewUri ?? remoteAvatarUrl;
+
+  const handleChangeAvatar = async () => {
+    if (avatarBusy) return;
+    if (!cloudUserId) {
+      toast.error('Sesi cloud belum siap. Coba lagi saat online.');
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const picked = await pickAndCompressAvatar();
+      if (picked.status === 'cancelled') return;
+      if (picked.status === 'error') {
+        toast.error(picked.message);
+        return;
+      }
+      const uploaded = await uploadProfileAvatar({
+        userId: cloudUserId,
+        avatar: picked.avatar,
+        previousPath: profile.avatarPath,
+      });
+      if (uploaded.status === 'error') {
+        toast.error(uploaded.message);
+        return;
+      }
+      setAvatarPreviewUri(picked.avatar.uri);
+      updateProfile({ avatarPath: uploaded.path });
+      toast.success('Foto profil diperbarui.');
+    } catch {
+      toast.error('Gagal memproses foto profil. Coba lagi.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   const shareTextOrFile = async (filename: string, content: string, mimeType: string) => {
     try {
@@ -159,8 +204,20 @@ export default function SettingsScreen() {
             accessibilityLabel="Lihat profil pengguna"
             onPress={() => setIsProfileOpen(true)}
             className="flex-row items-center gap-3.5 active:opacity-80">
-            <View className="relative h-[68px] w-[68px] items-center justify-center rounded-full border-2 border-primary bg-primary-soft">
-              <User size={28} color={Tone.primaryLight} strokeWidth={1.8} />
+            <View className="relative">
+              <View className="h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-primary-soft">
+                {avatarUri ? (
+                  <Image
+                    source={{ uri: avatarUri }}
+                    style={{ width: '100%', height: '100%' }}
+                    contentFit="cover"
+                    transition={150}
+                    accessibilityLabel="Foto profil pengguna"
+                  />
+                ) : (
+                  <User size={28} color={Tone.primaryLight} strokeWidth={1.8} />
+                )}
+              </View>
               <View className="absolute -bottom-0.5 -right-0.5 h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary">
                 <Camera size={13} color={Tone.white} strokeWidth={2} />
               </View>
@@ -276,7 +333,11 @@ export default function SettingsScreen() {
           weightKg: profile.weightKg,
           heightCm: profile.heightCm,
           ageYears: profile.ageYears,
+          avatarPath: profile.avatarPath,
         }}
+        avatarUrl={avatarUri}
+        avatarBusy={avatarBusy}
+        onChangeAvatar={() => void handleChangeAvatar()}
         onClose={() => setIsProfileOpen(false)}
         onSave={(next) => {
           updateProfile(next);
@@ -293,6 +354,7 @@ export default function SettingsScreen() {
           weightKg: profile.weightKg,
           heightCm: profile.heightCm,
           ageYears: profile.ageYears,
+          avatarPath: profile.avatarPath,
         }}
         onClose={() => setIsAccountInfoOpen(false)}
         onSave={(next) => {

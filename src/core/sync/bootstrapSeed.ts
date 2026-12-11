@@ -110,6 +110,7 @@ export async function seedStarterCloudUser(
         email: authProfile?.email ?? 'nama@email.com',
         weightUnit: 'kg',
         weekStartDay: 'Senin',
+        avatarPath: null,
         weightKg: null,
         heightCm: null,
         ageYears: null,

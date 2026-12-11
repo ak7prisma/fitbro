@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { User } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
@@ -9,17 +11,24 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from '@/components/ui/sonner';
 import { evaluateUserBioMetrics } from '@/core/engine/aggregators';
 import { formatDecimal, formatThousands, parseNullableDecimal } from '@/core/utils/format';
+import { Tone } from '@/theme/tokens';
 
 import type { SettingsProfile } from '../settings.types';
 
 function ProfileEditContent({
   profile,
+  avatarUrl,
+  avatarBusy,
   onClose,
   onSave,
+  onChangeAvatar,
 }: {
   profile: SettingsProfile;
+  avatarUrl: string | null;
+  avatarBusy: boolean;
   onClose: () => void;
   onSave: (next: SettingsProfile) => void;
+  onChangeAvatar: () => void;
 }) {
   const [weightText, setWeightText] = useState(
     profile.weightKg !== null ? String(profile.weightKg) : ''
@@ -68,6 +77,7 @@ function ProfileEditContent({
       weightKg: parsedWeight !== null ? Number(parsedWeight.toFixed(1)) : null,
       heightCm: parsedHeight !== null ? Number(parsedHeight.toFixed(1)) : null,
       ageYears: parsedAge !== null ? Math.round(parsedAge) : null,
+      avatarPath: profile.avatarPath,
     });
   };
 
@@ -81,6 +91,33 @@ function ProfileEditContent({
     <>
       <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
         <View className="gap-3 pb-3">
+          <View className="items-center gap-2 pb-1">
+            <View className="h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-primary-soft">
+              {avatarUrl ? (
+                <Image
+                  source={{ uri: avatarUrl }}
+                  style={{ width: '100%', height: '100%' }}
+                  contentFit="cover"
+                  transition={150}
+                  accessibilityLabel="Foto profil saat ini"
+                />
+              ) : (
+                <User size={40} color={Tone.primaryLight} strokeWidth={1.6} />
+              )}
+            </View>
+            <Button
+              variant="outline"
+              size="sm"
+              label={avatarBusy ? 'Mengunggah...' : 'Ganti foto'}
+              accessibilityLabel="Ganti foto profil"
+              disabled={avatarBusy}
+              onPress={onChangeAvatar}
+            />
+            <Text className="text-center text-2xs text-muted-foreground">
+              JPG/PNG, otomatis dikompres, maksimal 500 KB.
+            </Text>
+          </View>
+
           <View className="gap-3 rounded-xl border border-border bg-secondary/40 p-3">
             <Text className="text-2xs font-semibold uppercase tracking-wider text-primary-light">
               Data Diri
@@ -204,13 +241,19 @@ function ProfileEditContent({
 export function ProfileModal({
   visible,
   profile,
+  avatarUrl,
+  avatarBusy = false,
   onClose,
   onSave,
+  onChangeAvatar,
 }: {
   visible: boolean;
   profile: SettingsProfile;
+  avatarUrl: string | null;
+  avatarBusy?: boolean;
   onClose: () => void;
   onSave: (next: SettingsProfile) => void;
+  onChangeAvatar: () => void;
 }) {
   return (
     <BottomSheetModal
@@ -223,8 +266,11 @@ export function ProfileModal({
         <ProfileEditContent
           key={`${profile.weightKg ?? ''}-${profile.heightCm ?? ''}-${profile.ageYears ?? ''}`}
           profile={profile}
+          avatarUrl={avatarUrl}
+          avatarBusy={avatarBusy}
           onClose={onClose}
           onSave={onSave}
+          onChangeAvatar={onChangeAvatar}
         />
       ) : null}
     </BottomSheetModal>

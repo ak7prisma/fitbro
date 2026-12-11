@@ -277,6 +277,7 @@ export type SeedState = {
     weightKg: number | null;
     heightCm: number | null;
     ageYears: number | null;
+    avatarPath: string | null;
   };
   targets: {
     targetCalories: number;
@@ -484,6 +485,7 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
       email: 'nama@email.com',
       weightUnit: 'kg',
       weekStartDay: 'Senin',
+      avatarPath: null,
       weightKg: null,
       heightCm: null,
       ageYears: null,

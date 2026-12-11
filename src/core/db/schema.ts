@@ -31,6 +31,7 @@ const user_profiles = new Table({
   target_water_ml: column.integer,
   target_sleep_min: column.integer,
   week_start_day: column.integer,
+  avatar_path: column.text,
   created_at: column.text,
   updated_at: column.text,
   deleted_at: column.text,

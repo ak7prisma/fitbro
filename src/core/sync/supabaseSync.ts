@@ -182,6 +182,7 @@ export async function bootstrapFromSupabase(): Promise<BootstrapPayload> {
           email: authProfile.email,
           weightUnit: (profileRow.weight_unit as 'kg' | 'lb') ?? 'kg',
           weekStartDay: Number(profileRow.week_start_day ?? 1) === 0 ? 'Minggu' : 'Senin',
+          avatarPath: (profileRow.avatar_path as string | null) ?? null,
           weightKg:
             profileRow.weight_kg !== null && profileRow.weight_kg !== undefined
               ? Number(profileRow.weight_kg)
