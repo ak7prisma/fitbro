@@ -1,4 +1,4 @@
-import { Bot, ChevronLeft, Send, X } from 'lucide-react-native';
+import { Bot, ChevronLeft, Send, Trash2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Pressable,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { toast } from '@/components/ui/sonner';
 import { useFitBroStore } from '@/core/store/useFitBroStore';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,7 @@ import {
   AiGreetingBubble,
   AssistantAvatar,
 } from './ai-chat-bubble';
+import { TypingIndicator } from './typing-indicator';
 
 type AiHubContentProps = {
   variant?: 'modal' | 'screen';
@@ -57,15 +58,22 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState('');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const messages = useFitBroStore((s) => s.aiChatMessages);
   const aiLoading = useFitBroStore((s) => s.aiLoading);
   const aiError = useFitBroStore((s) => s.aiError);
   const clearAiError = useFitBroStore((s) => s.clearAiError);
+  const clearAiChat = useFitBroStore((s) => s.clearAiChat);
+  const pruneExpiredAiChat = useFitBroStore((s) => s.pruneExpiredAiChat);
   const sendAiChatWithGemini = useFitBroStore((s) => s.sendAiChatWithGemini);
   const respondToChatProposal = useFitBroStore((s) => s.respondToChatProposal);
 
   const canSend = draft.trim().length > 0 && !aiLoading;
+
+  useEffect(() => {
+    pruneExpiredAiChat();
+  }, [pruneExpiredAiChat]);
 
   useEffect(() => {
     if (!aiError) return;
@@ -107,15 +115,32 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
             <Text className="text-lg font-semibold text-foreground">FitBro AI</Text>
           </View>
 
-          {isModal ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup FitBro AI"
-              onPress={onClose}
-              className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card active:opacity-80">
-              <X size={18} color={Tone.foreground} strokeWidth={2} />
-            </Pressable>
-          ) : null}
+          <View className="flex-row items-center gap-2">
+            {messages.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Bersihkan riwayat chat"
+                disabled={aiLoading}
+                onPress={() => setConfirmClearOpen(true)}
+                className={cn(
+                  'h-11 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3 active:opacity-80',
+                  aiLoading ? 'opacity-50' : ''
+                )}>
+                <Trash2 size={15} color={Tone.mutedForeground} strokeWidth={2} />
+                <Text className="text-xs font-medium text-muted-foreground">Clear</Text>
+              </Pressable>
+            ) : null}
+
+            {isModal ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup FitBro AI"
+                onPress={onClose}
+                className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card active:opacity-80">
+                <X size={18} color={Tone.foreground} strokeWidth={2} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
 
@@ -141,16 +166,10 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
         ))}
 
         {aiLoading ? (
-          <View className="mt-3.5 flex-row items-start gap-2.5">
+          <View className="mt-3.5 flex-row items-center gap-2.5">
             <AssistantAvatar />
-            <View className="flex-1 gap-2.5 rounded-2xl border border-border bg-card px-3.5 py-3">
-              <View className="flex-row items-center justify-between gap-2">
-                <Text className="text-xs font-medium text-muted-foreground">
-                  Sedang menyusun jawaban...
-                </Text>
-                <Skeleton width={52} height={10} radius={5} />
-              </View>
-              <SkeletonText lines={3} lineHeight={10} gap={7} />
+            <View className="rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-2.5">
+              <TypingIndicator />
             </View>
           </View>
         ) : null}
@@ -213,6 +232,20 @@ export function AiHubContent({ variant = 'modal', onClose }: AiHubContentProps) 
           </Pressable>
         </View>
       </View>
+
+      <ConfirmModal
+        visible={confirmClearOpen}
+        variant="destructive"
+        title="Bersihkan riwayat chat?"
+        description="Semua pesan percakapan dengan FitBro AI akan dihapus dari sesi ini."
+        confirmLabel="Ya, Bersihkan"
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          clearAiChat();
+          setConfirmClearOpen(false);
+          toast.success('Riwayat chat dibersihkan.');
+        }}
+      />
     </View>
   );
 }

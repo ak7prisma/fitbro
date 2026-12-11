@@ -6,6 +6,7 @@ import {
   deriveWeeklyTemplateFromSchedules,
   hydratePresetsWithExercises,
 } from '@/features/workout/services/weeklySchedule';
+import { isAiChatExpired } from '@/features/ai/services/chatRetention';
 
 import {
   extractProfileFromAuthUser,
@@ -17,6 +18,7 @@ import { sqliteStateStorage } from '../db/sqliteStorage';
 import { mergeOutbox, replayOutbox } from '../sync/outbox';
 import { bootstrapFromSupabase, type CloudSyncResult } from '../sync/supabaseSync';
 import { getLocalDateString } from '../utils/date';
+import { generateUuid } from '../utils/uuid';
 import { createCleanStarterState, type SyncOutboxIntent } from './seedData';
 import { createAiSlice } from './slices/aiSlice';
 import { createBodyNutritionSlice } from './slices/bodyNutritionSlice';
@@ -267,6 +269,15 @@ export const useFitBroStore = create<FitBroStore>()(
         const freshToday = getLocalDateString();
         rehydrated.todayDate = freshToday;
         rehydrated.selectedDate = freshToday;
+        if (rehydrated.aiChatMessages.length > 0) {
+          if (isAiChatExpired(rehydrated.aiChatLastActivityAt)) {
+            rehydrated.aiChatMessages = [];
+            rehydrated.aiChatSessionId = generateUuid();
+            rehydrated.aiChatLastActivityAt = null;
+          } else if (!rehydrated.aiChatLastActivityAt) {
+            rehydrated.aiChatLastActivityAt = new Date().toISOString();
+          }
+        }
       },
       partialize: (state) => ({
         cloudUserId: state.cloudUserId,
@@ -297,6 +308,7 @@ export const useFitBroStore = create<FitBroStore>()(
         aiEvaluations: state.aiEvaluations,
         aiChatSessionId: state.aiChatSessionId,
         aiChatMessages: state.aiChatMessages,
+        aiChatLastActivityAt: state.aiChatLastActivityAt,
       }),
     }
   )

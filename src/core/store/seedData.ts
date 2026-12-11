@@ -316,6 +316,7 @@ export type SeedState = {
   aiEvaluations: AiEvaluationRecord[];
   aiChatSessionId: string | null;
   aiChatMessages: AiChatMessageRecord[];
+  aiChatLastActivityAt: string | null;
 };
 
 type StandardExerciseSeed = {
@@ -527,5 +528,6 @@ export function createCleanStarterState(todayDate: string = getLocalDateString()
     aiEvaluations: [],
     aiChatSessionId: null,
     aiChatMessages: [],
+    aiChatLastActivityAt: null,
   };
 }

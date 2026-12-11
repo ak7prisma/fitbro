@@ -95,6 +95,8 @@ export type FitBroActions = {
   aiLoading: boolean;
   aiError: string | null;
   clearAiError: () => void;
+  clearAiChat: () => void;
+  pruneExpiredAiChat: () => boolean;
   refreshAiEvaluation: (evalType: AiEvaluationRecord['evalType']) => void;
   refreshAiEvaluationWithGemini: (evalType: AiEvaluationRecord['evalType']) => Promise<void>;
   sendAiChatMessage: (text: string, contextSummary: string) => void;

@@ -1,3 +1,4 @@
+import { isAiChatExpired } from '@/features/ai/services/chatRetention';
 import { requestAiChat, requestAiEvaluation } from '@/services/ai/geminiClient';
 
 import { evaluateUserBioMetrics } from '../../engine/aggregators';
@@ -17,6 +18,8 @@ type AiSlice = Pick<
   | 'aiLoading'
   | 'aiError'
   | 'clearAiError'
+  | 'clearAiChat'
+  | 'pruneExpiredAiChat'
   | 'refreshAiEvaluation'
   | 'refreshAiEvaluationWithGemini'
   | 'sendAiChatMessage'
@@ -53,6 +56,27 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
     aiLoading: false,
     aiError: null,
     clearAiError: () => set({ aiError: null }),
+
+    clearAiChat: () =>
+      set({
+        aiChatMessages: [],
+        aiChatSessionId: generateUuid(),
+        aiChatLastActivityAt: null,
+        aiError: null,
+      }),
+
+    pruneExpiredAiChat: () => {
+      const state = get();
+      if (state.aiChatMessages.length === 0) return false;
+      if (!isAiChatExpired(state.aiChatLastActivityAt)) return false;
+      set({
+        aiChatMessages: [],
+        aiChatSessionId: generateUuid(),
+        aiChatLastActivityAt: null,
+        aiError: null,
+      });
+      return true;
+    },
 
     refreshAiEvaluation: (evalType) => {
       const state = get();
@@ -176,6 +200,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
 
       set((state) => ({
         aiChatMessages: [...state.aiChatMessages, userMsg, assistantMsg],
+        aiChatLastActivityAt: new Date().toISOString(),
       }));
 
       runCloudSync(async () => {
@@ -203,6 +228,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
         aiLoading: true,
         aiError: null,
         aiChatMessages: [...s.aiChatMessages, userMsg],
+        aiChatLastActivityAt: new Date().toISOString(),
       }));
       runCloudSync(() => syncChatMessageToCloud(sessionId, userMsg), {
         kind: 'chatMessage',
@@ -266,6 +292,7 @@ export function createAiSlice({ set, get, runCloudSync }: SliceContext): AiSlice
           aiLoading: false,
           aiError: null,
           aiChatMessages: [...s.aiChatMessages, assistantMsg],
+          aiChatLastActivityAt: new Date().toISOString(),
         }));
         runCloudSync(() => syncChatMessageToCloud(sessionId, assistantMsg), {
           kind: 'chatMessage',
