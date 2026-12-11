@@ -1,20 +1,23 @@
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+// Verified against the live Gemini API: gemini-2.5-flash, gemini-2.0-flash and
+// gemini-3-flash-lite now return 404 for new API keys, so only currently served
+// Gemini 3.x IDs remain in the fallback chains.
 export const GEMINI_FLASH_FALLBACK_CHAIN = [
   'gemini-3.5-flash',
+  'gemini-3.8-flash',
   'gemini-3.1-flash-lite',
-  'gemini-3-flash-lite',
-  'gemini-2.5-flash',
 ] as const;
 
 export const GEMINI_LITE_FALLBACK_CHAIN = [
   'gemini-3.1-flash-lite',
-  'gemini-3-flash-lite',
+  'gemini-3.5-flash-lite',
   'gemini-3.5-flash',
-  'gemini-2.5-flash',
 ] as const;
 
-export type GeminiModelId = (typeof GEMINI_FLASH_FALLBACK_CHAIN)[number];
+export type GeminiModelId =
+  | (typeof GEMINI_FLASH_FALLBACK_CHAIN)[number]
+  | (typeof GEMINI_LITE_FALLBACK_CHAIN)[number];
 
 export type GeminiContentPart =
   | { text: string }
@@ -22,9 +25,9 @@ export type GeminiContentPart =
 
 const MODEL_LABELS: Record<string, string> = {
   'gemini-3.5-flash': 'Gemini 3.5 Flash',
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
   'gemini-3.1-flash-lite': 'Gemini 3.1 Flash Lite',
-  'gemini-3-flash-lite': 'Gemini 3 Flash Lite',
-  'gemini-2.5-flash': 'Gemini 2.5 Flash',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
 };
 
 export function formatModelDisplayName(modelId: string): string {

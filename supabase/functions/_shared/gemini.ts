@@ -6,14 +6,19 @@ export type GeminiContentPart =
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
+// Model IDs verified against the live Gemini API (v1beta). Older GA IDs such as
+// gemini-2.5-flash / gemini-2.0-flash / gemini-2.5-pro now return 404 for new
+// API keys, so the fallback chain sticks to currently served Gemini 3.x models.
 export const FLASH_FALLBACK = [
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
+  "gemini-3.5-flash",
+  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite",
 ] as const;
 
 export const PRO_FALLBACK = [
-  "gemini-2.5-pro",
-  "gemini-2.5-flash",
+  "gemini-3.5-flash",
+  "gemini-3.8-flash",
+  "gemini-3.1-flash-lite",
 ] as const;
 
 export function shouldFallback(status: number, body: string): boolean {

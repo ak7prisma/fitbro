@@ -8,13 +8,17 @@ import {
 } from '../geminiFallback';
 
 describe('Gemini Flash / Flash-Lite fallback chain', () => {
-  it('excludes Pro models and includes 3.5-flash, 3.1-flash-lite, and 3-flash-lite', () => {
+  it('excludes Pro models and retired 2.5 / gemini-3-flash-lite IDs', () => {
     for (const chain of [GEMINI_FLASH_FALLBACK_CHAIN, GEMINI_LITE_FALLBACK_CHAIN]) {
       expect(chain.some((m) => m.includes('pro'))).toBe(false);
-      expect(chain).toContain('gemini-3.5-flash');
-      expect(chain).toContain('gemini-3.1-flash-lite');
-      expect(chain).toContain('gemini-3-flash-lite');
+      expect(chain.some((m) => m.startsWith('gemini-2.'))).toBe(false);
+      expect(chain).not.toContain('gemini-3-flash-lite');
+      expect(chain.some((m) => m.startsWith('gemini-3.'))).toBe(true);
     }
+    expect(GEMINI_FLASH_FALLBACK_CHAIN).toContain('gemini-3.5-flash');
+    expect(GEMINI_FLASH_FALLBACK_CHAIN).toContain('gemini-3.8-flash');
+    expect(GEMINI_LITE_FALLBACK_CHAIN).toContain('gemini-3.1-flash-lite');
+    expect(GEMINI_LITE_FALLBACK_CHAIN).toContain('gemini-3.5-flash-lite');
     expect(formatModelDisplayName('gemini-3.1-flash-lite')).toBe('Gemini 3.1 Flash Lite');
   });
 
@@ -64,8 +68,8 @@ describe('Gemini Flash / Flash-Lite fallback chain', () => {
 
     expect(calledModels).toHaveLength(2);
     expect(calledModels[0]).toContain('gemini-3.5-flash');
-    expect(calledModels[1]).toContain('gemini-3.1-flash-lite');
-    expect(result.modelUsed).toBe('gemini-3.1-flash-lite');
+    expect(calledModels[1]).toContain('gemini-3.8-flash');
+    expect(result.modelUsed).toBe('gemini-3.8-flash');
     expect(result.raw).toEqual({ reply_markdown: 'Siap!', cited_metrics: [] });
   });
 });
